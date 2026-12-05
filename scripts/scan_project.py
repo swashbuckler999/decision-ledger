@@ -308,8 +308,14 @@ ENTRY_TEMPLATES = {
     "####": "#### {date} - {id} {title}\n\nRecorded in `{path}`.\n",
 }
 
+# MIRRORS _ledger.DEFAULTS. This script cannot import it: it runs before a
+# ledger exists and is documented as standalone and read-only, so the table is
+# duplicated on purpose. That makes it drift, and it did -- `briefing` read
+# 00-BRIEFING.md here while every other source said 00-PROJECT-STATE.md, so a
+# scanner-written config pointed the hooks at a file the install page never
+# told anyone to create. Keep the two in step; see ADR-0046.
 LEDGER_DEFAULTS = {
-    "briefing": "docs/project-memory/00-BRIEFING.md",
+    "briefing": "docs/project-memory/00-PROJECT-STATE.md",
     "changelog": "docs/project-memory/CHANGELOG.md",
     "journey": "docs/project-memory/JOURNEY.md",
     "constraints": "docs/project-memory/CONSTRAINTS.md",
