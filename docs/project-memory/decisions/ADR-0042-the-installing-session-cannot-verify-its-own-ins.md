@@ -119,6 +119,27 @@ a second install before rewriting the page is the cheaper order, and
 `AGENT-INSTALL.md` is the file two real installs have already been driven
 from — it should not be edited from a single data point.
 
+**2026-12-05 — a second data point, and it goes the other way.**
+
+Asked for above before the page was rewritten. In the session that installed
+the plugin into the website project (Claude Code 2.1.332, the desktop app),
+the five skills **never appeared**. `decision-ledger:ledger-adopt` was
+invoked twice, several turns apart, and returned `Unknown skill` both times;
+the adoption was completed by reading `skills/ledger-adopt/SKILL.md` directly.
+The skill list was still free of them many turns later.
+
+So the two observations disagree, in the same harness and version. Whatever
+decides it is not the version — plausibly timing, or which repository the
+session has open, or whether the enable happened before or after the skill
+list was built. Not established.
+
+**Acted on, narrowly:** the troubleshooting row now reads "in some harnesses"
+and tells the reader the skills may appear on their own after a few turns, so
+retrying once is worth it before concluding anything. That is true under both
+observations. The step 6 text is left alone — the hooks claim is the part
+neither observation contradicts, and rewriting the rest on two conflicting
+data points would be worse than the hedge.
+
 ## User's own words
 
 n/a — found by an agent following the install page.

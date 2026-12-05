@@ -168,7 +168,14 @@ mkdir -p docs/project-memory/{decisions,rejections,change-requests}
 
 ## 5. Write the entry point
 
-Create `docs/project-memory/00-PROJECT-STATE.md`. It is the file a future
+Create **the file `paths.briefing` names in the `.ledger.json` you just
+wrote** — by default `docs/project-memory/00-PROJECT-STATE.md`. Read it out of
+the config rather than typing the default from memory: the hooks read the
+configured path, so a briefing written anywhere else is invisible to them and
+the Stop hook warns about a missing briefing forever while a perfectly good
+file sits beside it.
+
+It is the file a future
 session with no memory reads first, and the plugin's one promise depends on it
 existing.
 
@@ -247,7 +254,7 @@ git commit -m "Add decision-ledger project memory"
 | Hooks never fire | The opt-in directory is missing | Step 4 |
 | `docs/project-memory/` appeared without being asked for | The plugin is enabled in this project's `.claude/settings.json`, which counts as the opt-in | Expected (ADR-0045). To undo: delete the directory and disable the plugin for this project |
 | Hooks never fire, and the directory exists | The plugin was enabled during this session | Restart or `/clear`. Mid-session enables do not register — step 6 |
-| `Unknown skill: decision-ledger:...` | Same cause | Not a broken install. Follow `skills/<name>/SKILL.md` directly this session; the skills appear after a restart |
+| `Unknown skill: decision-ledger:...` | In some harnesses, same cause | Not a broken install. Follow `skills/<name>/SKILL.md` directly this session. The skills may also appear on their own after a few turns, without a restart — seen on Claude Code 2.1.332 — so retrying once is worth it before concluding anything |
 | Enabled for one project, but hooks run everywhere | `claude plugin enable` was run without `--scope`, so the flag went to user settings | Step 2a |
 | `python: command not found` in hook output | Only `python3` exists | Edit `hooks/hooks.json`, replace `python` with `python3` |
 | Stop hook repeats the same reminder every turn | `git rev-parse` is failing in this directory | Confirm it is a git repository; the reminder is intentionally repeated when the de-duplication marker cannot be written |

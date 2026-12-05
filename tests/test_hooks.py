@@ -2480,6 +2480,35 @@ def test_the_suite_leaves_this_repository_alone(before):
           not changed, ", ".join(changed[:4]))
 
 
+def test_the_two_defaults_tables_agree():
+    """scan_project duplicates _ledger's path table and once drifted on it.
+
+    `briefing` read 00-BRIEFING.md in the scanner and 00-PROJECT-STATE.md
+    everywhere else, so a scanner-written config pointed the hooks at a file
+    the install page never told anyone to create, and the Stop hook warned
+    about a missing briefing forever. The scanner cannot import _ledger -- it
+    is standalone and runs before a ledger exists -- so nothing but this
+    keeps the copies in step. See ADR-0046.
+    """
+    print()
+    print("The two defaults tables agree")
+    import importlib.util
+
+    def load(path, name):
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    led = load(str(ROOT / "scripts" / "_ledger.py"), "_dl_ledger")
+    scan = load(str(ROOT / "scripts" / "scan_project.py"), "_dl_scan")
+    a, b = led.DEFAULTS, scan.LEDGER_DEFAULTS
+    drifted = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+    check("every key matches", not drifted, f"drifted={drifted}")
+    check("briefing matches STATE_FILE",
+          a["briefing"].endswith(led.STATE_FILE), a["briefing"])
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -2539,7 +2568,8 @@ def main():
               test_a_project_that_has_not_opted_in_is_told_so,
               test_a_project_scope_enable_creates_the_ledger,
               test_a_project_with_its_own_notes_is_never_given_a_second_set,
-              test_the_scope_signal_reads_only_a_real_project_enable):
+              test_the_scope_signal_reads_only_a_real_project_enable,
+              test_the_two_defaults_tables_agree):
         try:
             t()
         except Exception as exc:  # a crashing test is a failing test
