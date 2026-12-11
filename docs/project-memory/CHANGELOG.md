@@ -99,3 +99,7 @@ carries the reasoning.
 - 2026-12-12 The activity trail is completed from the tree at Stop, so a file written by a heredoc or sed is recorded - see ADR-0049
 - 2026-12-12 Fixed: the orphan guard on the briefing compared against git only, so in a project with no history it found nothing, silently; SessionStart now keeps a copy - see ADR-0050
 - 2026-12-12 Fixed: two messages promised that git could recover a dropped briefing line in projects that have no git - see ADR-0050
+- 2026-12-12 Tagged v0.1.2 and published the GitHub release
+- 2026-12-12 **ADR-0051** The README shipped naming the previous version - `docs/project-memory/decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md`
+- 2026-12-12 Fixed: README status block said v0.1.1 in the 0.1.2 release; the suite now asserts it matches the manifest - see ADR-0051
+- 2026-12-12 AGENT-INSTALL troubleshooting: 'hooks never fire' now lists the pre-0.1.2 no-git cause as well

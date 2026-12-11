@@ -251,6 +251,7 @@ git commit -m "Add decision-ledger project memory"
 | Symptom | Cause | Fix |
 |---|---|---|
 | Hooks never fire, and nothing is said | Pre-0.1.1 copy: the hooks used to exit silently with no ledger | Update the plugin; a current copy says so once per project |
+| Hooks never fire in a project with no `.git` | Pre-0.1.2 copy: every Stop-hook protection was off where there was no git | Update the plugin; 0.1.2 works without git and says so at session start |
 | Hooks never fire | The opt-in directory is missing | Step 4 |
 | `docs/project-memory/` appeared without being asked for | The plugin is enabled in this project's `.claude/settings.json`, which counts as the opt-in | Expected (ADR-0045). To undo: delete the directory and disable the plugin for this project |
 | Hooks never fire, and the directory exists | The plugin was enabled during this session | Restart or `/clear`. Mid-session enables do not register — step 6 |

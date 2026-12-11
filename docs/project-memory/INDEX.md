@@ -61,6 +61,7 @@ What was chosen, and why.
 | [ADR-0048](decisions/ADR-0048-the-stop-gate-reports-what-each-store-received.md) | The Stop gate reports what each store received, not just whether anything did | accepted | 2026-12-12 |
 | [ADR-0049](decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md) | The activity trail is completed from the tree, not by matching Bash | accepted | 2026-12-12 |
 | [ADR-0050](decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md) | A session-start copy of the briefing, so the orphan guard works without git | accepted | 2026-12-12 |
+| [ADR-0051](decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md) | The README shipped naming the previous version | accepted | 2026-12-12 |
 
 
 ## Rejections

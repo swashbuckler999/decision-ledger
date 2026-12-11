@@ -26,7 +26,7 @@ Working skeleton, not yet exercised in anger.
   `ledger-adopt`, `ledger-backfill` — done
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 399 unit checks (`tests/test_hooks.py`) plus a 24-check
+- Tests — 401 unit checks (`tests/test_hooks.py`) plus a 24-check
   twelve-turn session replay (`tests/simulate_session.py`), no model needed.
   One of them is a footprint guard: the suite fails if it writes anything
   into this project's own ledger, which it had been doing for two days

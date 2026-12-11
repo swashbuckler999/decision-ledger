@@ -2525,6 +2525,29 @@ def test_the_two_defaults_tables_agree():
           a["briefing"].endswith(led.STATE_FILE), a["briefing"])
 
 
+def test_the_readme_names_the_shipped_version():
+    """The version is in plugin.json and in the README's status block, and
+    they drifted: 0.1.2 shipped with a README still headed v0.1.1.
+
+    The manifest is what the plugin installs as; the README header is what a
+    reader believes they are reading about. Nobody notices prose going stale,
+    because nothing reads it. This is the third instance of one fact written
+    in two places drifting -- see ADR-0046 for the second -- so it is checked
+    rather than left to a release checklist nobody runs. See ADR-0051.
+    """
+    print()
+    print("The README names the shipped version")
+    declared = json.loads(
+        (ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
+    )["version"]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    found = re.findall(r"^> \*\*v(\d+\.\d+\.\d+)\b", readme, re.M)
+    check("the status block names a version", len(found) == 1,
+          f"found={found}")
+    check("and it is the version the manifest ships",
+          found == [declared], f"README={found} manifest={declared}")
+
+
 def make_plain_project():
     """A project with a ledger and no git at all -- the reporter's case."""
     d = Path(tempfile.mkdtemp(prefix="ledger-nogit-"))
@@ -2845,6 +2868,7 @@ def main():
               test_a_project_with_its_own_notes_is_never_given_a_second_set,
               test_the_scope_signal_reads_only_a_real_project_enable,
               test_the_two_defaults_tables_agree,
+              test_the_readme_names_the_shipped_version,
               test_protections_still_work_without_git,
               test_session_start_says_when_detection_is_degraded,
               test_the_tree_walk_is_bounded,
