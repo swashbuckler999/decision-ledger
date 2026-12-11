@@ -134,12 +134,15 @@ the user's own words.
 - Four live sessions, four sets of defects, and the rate is not dropping. The
   fourth came from two correct fixes interacting. How many clean runs are
   enough before submitting to the directory?
-- The concurrency test fails about once in seven full-suite runs and never in
-  isolation. Still not diagnosed, but there is now a candidate: the plugin is
-  enabled for this repository, so its hooks write to the activity trail while
-  the suite runs. That demonstrably false-positives the footprint guard
-  (ADR-0044 Diversions) and would explain "never in isolation". Untested:
-  disable the plugin here and run the suite ten times.
+- The concurrency test's one-in-seven failure is still undiagnosed, and the
+  obvious candidate has been tested and ruled out. Seventeen full-suite runs
+  on 2026-12-12 (fifteen quiet, two with the ledger being written throughout)
+  produced zero occurrences, so it did not reproduce at all. Concurrent plugin
+  writes do break the footprint guard - proven, twice, on demand - but they
+  leave the concurrency test alone. See ADR-0044 Diversions.
+- The footprint guard reports that the ledger changed but not which process
+  changed it, and it has now false-positived twice in a day. Worth making it
+  name the writer.
 - What other environment has this never run in? The last pass found every bug
   by asking that rather than by reading code. macOS and Linux are still
   untested, `python` vs `python3` included.

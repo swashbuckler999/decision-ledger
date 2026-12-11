@@ -127,6 +127,38 @@ would settle it: disable `decision-ledger` for this project, run the full
 suite ten times with no editing in flight, and compare the failure rate. Not
 run yet. Until it is, this is a candidate cause and nothing more.
 
+**2026-12-12, later - the experiment was run, and it refuted that
+hypothesis.** Two arms:
+
+- *Quiet arm.* Fifteen consecutive full-suite runs with nothing editing the
+  repository: **15 passed, 0 failed.** No footprint failure, no concurrency
+  failure.
+- *Positive arm.* The same suite with a loop appending to
+  `activity/2026-12-12.md` throughout, which is what the PostToolUse hook does
+  while a session edits. Two completed runs before it was stopped, both
+  **421 passed, 1 failed**, the failure being the footprint guard, naming the
+  activity file. Reproduced on demand, twice.
+
+So the first half holds and is now proven rather than inferred: **concurrent
+ledger writes break the footprint guard, reliably.** The guard measures what it
+claims and attributes it to the wrong writer.
+
+The second half is dead. The concurrency test **did not fail once** - not in
+fifteen quiet runs, and not in the two runs that broke the guard, which were
+the exact conditions the hypothesis said would break it. Concurrent plugin
+writes are not the explanation for that flake.
+
+**And the flake did not reproduce at all.** Seventeen full-suite runs, zero
+occurrences. At the recorded rate of one in seven, seventeen clean runs have a
+probability of about 7%, so either the rate is lower than recorded, or it needs
+a condition this session did not have. Either way the open question stays open,
+and it should now read "not reproduced in seventeen runs" rather than carry a
+candidate cause, because the candidate was tested and lost.
+
+What remains worth doing: the guard should say *who* wrote, not only that
+something did - it has now cried wolf twice in one day, and a guard that fails
+for a reason the reader must guess at is on its way to being ignored.
+
 Began as two separate observations while reading the project cold: duplicate
 compaction entries, and an activity trail with no tool entries at all. The
 second turned out to be settled and documented — `post_tool_use.py` says in

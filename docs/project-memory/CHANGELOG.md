@@ -113,3 +113,4 @@ carries the reasoning.
 - 2026-12-12 **ADR-0054** Warn the next account in a file the plugin does not need - `docs/project-memory/decisions/ADR-0054-warn-the-next-account-in-a-file-the-plugin-does-.md`
 - 2026-12-12 Added: a continuity note in the project CLAUDE.md, so an account without the plugin is told the ledger exists and what stops (ADR-0054)
 - 2026-12-12 Fixed: the README stated 401 checks against a real 422; the suite now asserts its own stated count (ADR-0054 Diversions)
+- 2026-12-12 Tested: concurrent ledger writes break the footprint guard (proven, twice) but not the concurrency test, whose flake did not reproduce in 17 runs - candidate cause ruled out (ADR-0044 Diversions)
