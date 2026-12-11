@@ -103,3 +103,4 @@ carries the reasoning.
 - 2026-12-12 **ADR-0051** The README shipped naming the previous version - `docs/project-memory/decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md`
 - 2026-12-12 Fixed: README status block said v0.1.1 in the 0.1.2 release; the suite now asserts it matches the manifest - see ADR-0051
 - 2026-12-12 AGENT-INSTALL troubleshooting: 'hooks never fire' now lists the pre-0.1.2 no-git cause as well
+- 2026-12-12 Moved the v0.1.2 tag onto the corrected README; the two commits ship identical plugin code - see ADR-0051 Diversions

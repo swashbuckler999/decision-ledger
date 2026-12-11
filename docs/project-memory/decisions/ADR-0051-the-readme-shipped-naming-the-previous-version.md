@@ -120,6 +120,38 @@ test on the single pair that just failed.
 
 <!-- Append-only. Empty at creation. Never edit entries above this line. -->
 
+**2026-12-12 - the tag was moved after all.**
+
+The Conclusion above says the published tag carries the stale header and
+"that is not rewritten". That was decided on the reasoning that moving a
+published tag breaks anyone who already fetched it. The owner answered: "I
+can assure you nobody fetched it."
+
+Checked before acting rather than taking it on trust. Two things came back.
+The repository's clone traffic is not nothing - 94 unique cloners over
+fourteen days - but the API's daily rows stop two days short of today, so
+the hours since the tag was cut are simply not reported, and the owner is
+the one person positioned to know. The second fact decided it: `git diff
+v0.1.2 40b944c -- scripts hooks skills .claude-plugin` is **empty**. The two
+commits ship byte-identical plugin code. Everything that differs is the
+README header, a troubleshooting row, a test and these records.
+
+So the worst case for a holder of the old tag is a documentation difference
+in code that behaves identically, not a divergent plugin. At that stake the
+honest release wins over the immutable ref.
+
+The tag was force-updated in place rather than deleted and recreated, so the
+GitHub Release stayed attached to it: still published, still annotated, and
+the four record permalinks in its notes - which are pinned to `v0.1.2` -
+still resolve, now including ADR-0051 itself, which did not exist at the old
+tag.
+
+**What this does not change:** for anyone who did fetch, `git fetch` will not
+move an existing tag without `--force`. They keep the old v0.1.2 silently and
+no warning ever reaches them. That is the real cost of moving a published
+tag, it was paid here deliberately, and it would not be acceptable for a tag
+whose commits differed in behaviour.
+
 ## User's own words
 
 > "Have you posted the version? If yes, it seems you have forgot to update
