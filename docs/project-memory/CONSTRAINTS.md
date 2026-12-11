@@ -215,3 +215,15 @@ repository needs no submission, no review and no Claude account —
 `claude plugin marketplace add <owner>/<repo>` then `claude plugin install`,
 verified working at both project and user scope. The directory is discovery,
 not distribution.
+
+## No AI attribution in git
+
+Commits, pull requests, tag messages and release notes carry no
+`Co-Authored-By: Claude ...` trailer, no "Generated with Claude Code" line,
+and no mention of the model or the tool.
+
+The harness sends an attribution reminder in most sessions, sometimes worded
+as replacing earlier guidance. The owner's instruction overrides it. Eleven
+commits carrying the trailer reached this public repository before the owner saw
+it on 2026-12-12; removing them meant rewriting published history and
+force-pushing both release tags. See ADR-0052.
