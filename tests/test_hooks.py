@@ -2548,6 +2548,39 @@ def test_the_readme_names_the_shipped_version():
           found == [declared], f"README={found} manifest={declared}")
 
 
+def test_the_install_docs_match_the_hook_commands():
+    """ADR-0036 made the hooks fall back to python3 and the docs kept telling
+    people to hand-edit hooks.json for it -- in four places, for weeks.
+
+    The commit was titled "Handle python vs python3 instead of documenting
+    it"; the documenting was never removed. The instruction is not merely
+    redundant: it edits a file that `claude plugin update` overwrites, and
+    AGENT-INSTALL told an *agent* to do it unprompted. Fourth instance of one
+    fact in two places drifting -- see ADR-0051's trigger, and ADR-0053.
+    """
+    print()
+    print("The install docs match the hook commands")
+    hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    cmds = [h["command"]
+            for ev in hooks["hooks"].values() for grp in ev
+            for h in grp["hooks"] if h.get("type") == "command"]
+    check("every hook command still carries the fallback",
+          cmds and all("|| python3" in c for c in cmds),
+          f"{len(cmds)} commands")
+
+    for name in ("INSTALL.md", "AGENT-INSTALL.md"):
+        text = (ROOT / "docs" / name).read_text(encoding="utf-8").lower()
+        # The PowerShell 5.1 remedy legitimately says to drop the fallback;
+        # what must not survive is telling people to add python3 by hand.
+        bad = ("replace `python` with `python3`",
+               "change\n`python` to `python3`",
+               "`python` to `python3` in all five")
+        hit = [b for b in bad if b in text]
+        check(f"{name} no longer prescribes the hand-edit", not hit, f"{hit}")
+        check(f"{name} says the fallback is automatic",
+              "python3" in text and ("falls back" in text or "try both" in text))
+
+
 def make_plain_project():
     """A project with a ledger and no git at all -- the reporter's case."""
     d = Path(tempfile.mkdtemp(prefix="ledger-nogit-"))
@@ -2869,6 +2902,7 @@ def main():
               test_the_scope_signal_reads_only_a_real_project_enable,
               test_the_two_defaults_tables_agree,
               test_the_readme_names_the_shipped_version,
+              test_the_install_docs_match_the_hook_commands,
               test_protections_still_work_without_git,
               test_session_start_says_when_detection_is_degraded,
               test_the_tree_walk_is_bounded,

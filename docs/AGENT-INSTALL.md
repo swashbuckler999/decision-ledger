@@ -17,12 +17,13 @@ Check these first and report any that fail instead of working around them.
 | Requirement | Check | If it fails |
 |---|---|---|
 | Claude Code 2.1+ | `claude --version` | Tell the user to update; do not continue |
-| Python 3.9+ on `PATH` as `python` | `python --version` | See "python3 only" below |
+| Python 3.9+ as `python` or `python3` | `python --version`, else `python3 --version` | Either is fine; the hooks try both |
 | A project directory | You are in the repository the user wants tracked | Ask which project |
 
-> If `python` is missing but `python3` exists, the plugin still installs. After
-> installing, edit `hooks/hooks.json` in the plugin directory and replace
-> `python` with `python3`. Tell the user you did this.
+> If `python` is missing but `python3` exists, install and change nothing. Every
+> hook command ends in `|| python3 "<script>"` and falls back on its own. Do not
+> edit `hooks/hooks.json`: the edit is unnecessary, and `claude plugin update`
+> discards it.
 
 ---
 
@@ -257,7 +258,8 @@ git commit -m "Add decision-ledger project memory"
 | Hooks never fire, and the directory exists | The plugin was enabled during this session | Restart or `/clear`. Mid-session enables do not register — step 6 |
 | `Unknown skill: decision-ledger:...` | In some harnesses, same cause | Not a broken install. Follow `skills/<name>/SKILL.md` directly this session. The skills may also appear on their own after a few turns, without a restart — seen on Claude Code 2.1.332 — so retrying once is worth it before concluding anything |
 | Enabled for one project, but hooks run everywhere | `claude plugin enable` was run without `--scope`, so the flag went to user settings | Step 2a |
-| `python: command not found` in hook output | Only `python3` exists | Edit `hooks/hooks.json`, replace `python` with `python3` |
+| `python: command not found` in hook output | Neither `python` nor `python3` resolves; the fallback covers the python3-only case on its own | Install Python 3.9+ and reopen the session |
+| `The token '||' is not a valid statement separator` every turn | Windows with no Git Bash, so hooks run under PowerShell 5.1, which cannot parse `||` | Install Git Bash, or PowerShell 7, or drop `|| python3 "..."` from each command in `hooks/hooks.json` |
 | Stop hook repeats the same reminder every turn | `git rev-parse` is failing in this directory | Confirm it is a git repository; the reminder is intentionally repeated when the de-duplication marker cannot be written |
 | `build_index.py` refuses to run | An `INDEX.md` exists that the script did not generate | Rename it, or point `paths.index` elsewhere in `.ledger.json` |
 | `timed out waiting for ...ledger-lock` | A previous process was killed mid-write | Delete the `.ledger-lock` file if nothing else is running |

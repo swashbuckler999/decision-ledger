@@ -6,9 +6,10 @@
 - Python 3.9+ reachable on `PATH` as `python`
 - git, optionally — the Stop hook stays quiet without it
 
-Verify Python first. The hooks invoke `python`, not `python3`, because that is
-what works on Windows; on a Linux or macOS box where only `python3` exists, see
-*Troubleshooting* below.
+Verify Python first. Each hook runs `python "<script>" || python3 "<script>"`,
+so a machine with only `python3` -- modern macOS, most Linux -- is handled
+without any edit. `python` is tried first on purpose: on Windows `python3`
+can resolve to a Microsoft Store stub that produces nothing.
 
 ```powershell
 python --version
@@ -220,9 +221,9 @@ the hooks deliberately stay silent without it. Then run the hook by hand:
 Output means the script works and the problem is registration. No output means
 the ledger directory was not found where the hook looked.
 
-**`python` is not found, but `python3` is.** Edit `hooks/hooks.json` and change
-`python` to `python3` in all five commands. A future version should detect this;
-it currently does not.
+**`python` is not found, but `python3` is.** Nothing to do -- every hook command
+falls back to `python3` on its own. If hooks are still silent, the interpreter
+is not the cause; work through the checks above.
 
 **The Stop reminder appears too often.** It de-duplicates per change set, so
 repeats mean the changed files really are changing. If it is still noise, that

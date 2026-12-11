@@ -91,6 +91,25 @@ behaviour, not a quirk of this machine.
 
 ## Diversions & Pivots
 
+**2026-12-12 - the trade was re-examined, and holds.**
+
+A third party ran the plugin past a search assistant, which reported the
+PowerShell 5.1 parse failure as a finding. It is this record's accepted
+trade, restated from the README's own caveat, so the re-evaluation trigger
+above - a Windows user *reporting* a parse error - has not fired.
+
+Reproduced anyway rather than assumed: Windows PowerShell 5.1 gives "The
+token '||' is not a valid statement separator in this version"; pwsh 7 parses
+it; cmd.exe runs it. The hooks reference confirms the shell fallback this
+record relied on.
+
+Exec form (`args`) was reconsidered as an escape and still fails: it takes
+one interpreter name and no name resolves on every platform.
+
+Checking it found four places still telling readers to hand-edit
+`hooks/hooks.json` for python3 - the manual step this record removed. Fixed
+and now tested. See ADR-0053.
+
 ## User's own words
 > If you already know that why don't you have per OS code ready which will use
 > the version as per OS? Is it possible for Skills?

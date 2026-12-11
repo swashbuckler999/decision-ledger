@@ -134,8 +134,11 @@ the user's own words.
   fourth came from two correct fixes interacting. How many clean runs are
   enough before submitting to the directory?
 - The concurrency test fails about once in seven full-suite runs and never in
-  isolation. Not diagnosed; the failure now reports full stderr so the next
-  occurrence can be.
+  isolation. Still not diagnosed, but there is now a candidate: the plugin is
+  enabled for this repository, so its hooks write to the activity trail while
+  the suite runs. That demonstrably false-positives the footprint guard
+  (ADR-0044 Diversions) and would explain "never in isolation". Untested:
+  disable the plugin here and run the suite ten times.
 - What other environment has this never run in? The last pass found every bug
   by asking that rather than by reading code. macOS and Linux are still
   untested, `python` vs `python3` included.

@@ -105,6 +105,28 @@ worse habit than the finding.
 
 ## Diversions & Pivots
 
+**2026-12-12 - the guard fires on the live plugin, not only on the suite.**
+
+A full run reported `the suite wrote nothing into this project's own ledger`
+as FAILED, then passed when re-run alone moments later. The cause was not the
+suite: `decision-ledger` is enabled for this very repository, so while the
+run was in progress its own PostToolUse and Stop hooks were appending to
+`docs/project-memory/activity/2026-12-12.md` in response to edits being made
+in the same session. The guard compares a fingerprint before and after; it
+cannot tell which process moved the bytes.
+
+So the guard is sound about *what* it measures and silent about *who* did it.
+It will false-positive in any session that edits this repository while the
+suite runs, which is the normal way it gets run here.
+
+**A hypothesis this raises, not yet proven.** The briefing's open question -
+"the concurrency test fails about once in seven full-suite runs and never in
+isolation" - has the same signature. Concurrent writes from the installed
+plugin would explain both the rate and the "never in isolation" part. What
+would settle it: disable `decision-ledger` for this project, run the full
+suite ten times with no editing in flight, and compare the failure rate. Not
+run yet. Until it is, this is a candidate cause and nothing more.
+
 Began as two separate observations while reading the project cold: duplicate
 compaction entries, and an activity trail with no tool entries at all. The
 second turned out to be settled and documented — `post_tool_use.py` says in

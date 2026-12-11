@@ -63,6 +63,7 @@ What was chosen, and why.
 | [ADR-0050](decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md) | A session-start copy of the briefing, so the orphan guard works without git | accepted | 2026-12-12 |
 | [ADR-0051](decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md) | The README shipped naming the previous version | accepted | 2026-12-12 |
 | [ADR-0052](decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md) | AI attribution rewritten out of published history | accepted | 2026-12-12 |
+| [ADR-0053](decisions/ADR-0053-the-docs-kept-prescribing-what-adr-0036-automated.md) | The docs kept prescribing what ADR-0036 automated | accepted | 2026-12-12 |
 
 
 ## Rejections

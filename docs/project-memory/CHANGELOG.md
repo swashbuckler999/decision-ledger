@@ -106,3 +106,7 @@ carries the reasoning.
 - 2026-12-12 Moved the v0.1.2 tag onto the corrected README; the two commits ship identical plugin code - see ADR-0051 Diversions
 - 2026-12-12 **ADR-0052** AI attribution rewritten out of published history - `docs/project-memory/decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md`
 - 2026-12-12 Constraint added: no AI attribution in commits, PRs, tags or releases
+- 2026-12-12 **ADR-0053** The docs kept prescribing what ADR-0036 automated - `docs/project-memory/decisions/ADR-0053-the-docs-kept-prescribing-what-adr-0036-automated.md`
+- 2026-12-12 Fixed: four passages told readers to hand-edit hooks.json for python3, which the fallback has handled since ADR-0036 - see ADR-0053
+- 2026-12-12 AGENT-INSTALL troubleshooting: the PowerShell 5.1 `||` parse error is now listed by its exact message
+- 2026-12-12 Found: the footprint guard false-positives when the plugin is live in this repo; a candidate cause for the 1-in-7 flake - see ADR-0044 Diversions
