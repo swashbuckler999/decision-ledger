@@ -159,6 +159,32 @@ What remains worth doing: the guard should say *who* wrote, not only that
 something did - it has now cried wolf twice in one day, and a guard that fails
 for a reason the reader must guess at is on its way to being ignored.
 
+**2026-12-12, same day - the guard now looks instead of guessing.** It runs
+last, after every test has finished, so nothing of the suite's is writing any
+more. If the fingerprint keeps moving while the suite stands still, the writer
+is somebody else. It samples three times over about a second, and where
+`.claude/settings.json` says `decision-ledger` is enabled for this repository
+it names that as the likely writer.
+
+The three cases, each verified rather than reasoned about:
+
+- Quiet: unchanged - `the suite wrote nothing into this project's own ledger`.
+- A live external writer: green, with the line
+  `activity/2026-12-12.md; still changing after the suite stopped;
+  decision-ledger@sayan-skills is enabled for this repository, so its own
+  hooks are the likely writer`. The hint is printed outright, because
+  `check()` only shows its detail on failure and this case passes - naming the
+  writer was the entire point, so it could not be left in a field nobody sees.
+- **A single write that then stops: still FAILS**, with the original message.
+  This is the case that matters. The obvious way to kill a false positive is
+  to stop asserting, which trades it for a false negative - exactly the silent
+  failure this project treats as its worst outcome. Tested explicitly by
+  appending one line mid-run and letting it go quiet.
+
+The honest limit: a concurrent writer that pauses across the whole sampling
+window reads as the suite's own footprint. That is the safe direction to be
+wrong in, and it is why the sampling window is not shortened further.
+
 Began as two separate observations while reading the project cold: duplicate
 compaction entries, and an activity trail with no tool entries at all. The
 second turned out to be settled and documented — `post_tool_use.py` says in

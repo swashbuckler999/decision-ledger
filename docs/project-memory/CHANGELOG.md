@@ -114,3 +114,4 @@ carries the reasoning.
 - 2026-12-12 Added: a continuity note in the project CLAUDE.md, so an account without the plugin is told the ledger exists and what stops (ADR-0054)
 - 2026-12-12 Fixed: the README stated 401 checks against a real 422; the suite now asserts its own stated count (ADR-0054 Diversions)
 - 2026-12-12 Tested: concurrent ledger writes break the footprint guard (proven, twice) but not the concurrency test, whose flake did not reproduce in 17 runs - candidate cause ruled out (ADR-0044 Diversions)
+- 2026-12-12 Changed: the footprint guard now detects a live external writer and names it, instead of reporting a change and leaving the reader to guess - a write that stops still fails (ADR-0044 Diversions)

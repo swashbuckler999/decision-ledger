@@ -2468,6 +2468,42 @@ def _own_ledger_fingerprint():
     return fp
 
 
+def _ledger_is_still_moving(baseline, samples=3, gap=0.4):
+    """Is something other than the suite writing, right now?
+
+    Only meaningful where this is called: last, after every test has finished,
+    so nothing of ours is writing any more. If the fingerprint keeps moving
+    while we stand still, the writer is somebody else.
+
+    A concurrent writer that happens to pause across the whole sampling window
+    is missed, and the message this feeds says so rather than claiming
+    certainty.
+    """
+    prev = baseline
+    for _ in range(samples):
+        time.sleep(gap)
+        now = _own_ledger_fingerprint()
+        if now != prev:
+            return True
+        prev = now
+    return False
+
+
+def _likely_ledger_writer():
+    """Name the probable writer, where the repository says who it would be."""
+    cfg = ROOT / ".claude" / "settings.json"
+    try:
+        enabled = json.loads(cfg.read_text(encoding="utf-8")).get(
+            "enabledPlugins", {})
+    except (OSError, ValueError, AttributeError):
+        return None
+    for key, on in (enabled or {}).items():
+        if on is True and key.split("@")[0] == "decision-ledger":
+            return (f"{key} is enabled for this repository, so its own hooks "
+                    "are the likely writer")
+    return None
+
+
 def test_the_suite_leaves_this_repository_alone(before):
     """The tests must not write to the project they are testing.
 
@@ -2493,8 +2529,27 @@ def test_the_suite_leaves_this_repository_alone(before):
     after = _own_ledger_fingerprint()
     changed = sorted(set(before) ^ set(after)) + \
         sorted(k for k in set(before) & set(after) if before[k] != after[k])
+    where = ", ".join(changed[:4])
+
+    # It said the ledger changed and left the reader to guess who changed it,
+    # and twice in one day the answer was this repository's own installed
+    # plugin rather than the suite. A guard that fails for a reason you have
+    # to work out is on its way to being ignored, so it now looks.
+    if changed and _ledger_is_still_moving(after):
+        hint = _likely_ledger_writer()
+        detail = f"{where}; still changing after the suite stopped"
+        if hint:
+            detail += f"; {hint}"
+        # check() only prints detail on failure, and this one passes, so the
+        # part that actually names the writer has to be printed outright --
+        # the whole point of the change is that the reader is told who wrote.
+        print(f"  [note] {detail}")
+        check("the ledger changed, but another process is writing it too, "
+              "so this is not the suite's footprint", True, detail)
+        return
+
     check("the suite wrote nothing into this project's own ledger",
-          not changed, ", ".join(changed[:4]))
+          not changed, where)
 
 
 def test_the_two_defaults_tables_agree():
