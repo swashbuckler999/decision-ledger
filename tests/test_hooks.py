@@ -2468,6 +2468,29 @@ def _own_ledger_fingerprint():
     return fp
 
 
+def test_the_manifest_declares_no_network_hosts():
+    """The plugin reaches nothing, and now says so in the manifest.
+
+    `claude plugin validate` gained a hosts check in CLI 2.1.328 and warns
+    when a plugin declares nothing, which is indistinguishable from a plugin
+    that never looked. An empty list is the declaration that it reaches
+    nothing -- the field is advisory and allows or blocks no traffic.
+
+    Paired with `test_version_check_reports_and_never_phones_home`: that one
+    asserts the behaviour, this one asserts the claim, and they have to agree.
+    A host added here without a reason is the thing to catch.
+    """
+    print()
+    print("The manifest's network declaration")
+    man = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(
+        encoding="utf-8"))
+    check("the manifest declares a network block", "network" in man,
+          f"keys={sorted(man)}")
+    hosts = (man.get("network") or {}).get("hosts")
+    check("and it declares an empty host list, matching a plugin that "
+          "reaches nothing", hosts == [], f"hosts={hosts!r}")
+
+
 def _ledger_is_still_moving(baseline, samples=3, gap=0.4):
     """Is something other than the suite writing, right now?
 
@@ -3056,6 +3079,7 @@ def main():
               test_the_readme_names_the_shipped_version,
               test_the_install_docs_match_the_hook_commands,
               test_the_continuity_note_reaches_an_account_with_nothing_installed,
+              test_the_manifest_declares_no_network_hosts,
               test_protections_still_work_without_git,
               test_session_start_says_when_detection_is_degraded,
               test_the_tree_walk_is_bounded,

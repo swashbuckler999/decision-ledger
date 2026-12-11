@@ -115,3 +115,5 @@ carries the reasoning.
 - 2026-12-12 Fixed: the README stated 401 checks against a real 422; the suite now asserts its own stated count (ADR-0054 Diversions)
 - 2026-12-12 Tested: concurrent ledger writes break the footprint guard (proven, twice) but not the concurrency test, whose flake did not reproduce in 17 runs - candidate cause ruled out (ADR-0044 Diversions)
 - 2026-12-12 Changed: the footprint guard now detects a live external writer and names it, instead of reporting a change and leaving the reader to guess - a write that stops still fails (ADR-0044 Diversions)
+- 2026-12-12 **ADR-0055** Declare an empty network host list - `docs/project-memory/decisions/ADR-0055-declare-an-empty-network-host-list.md`
+- 2026-12-12 Added: an empty network.hosts declaration in the manifest, clearing a new validate check, pinned by a test (ADR-0055)

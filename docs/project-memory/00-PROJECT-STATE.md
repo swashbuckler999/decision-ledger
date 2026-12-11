@@ -27,7 +27,7 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 422 unit checks (`tests/test_hooks.py`) plus a 24-check
+- Tests — 424 unit checks (`tests/test_hooks.py`) plus a 24-check
   twelve-turn session replay (`tests/simulate_session.py`), no model needed.
   One of them is a footprint guard: the suite fails if it writes anything
   into this project's own ledger, which it had been doing for two days
@@ -140,9 +140,15 @@ the user's own words.
   produced zero occurrences, so it did not reproduce at all. Concurrent plugin
   writes do break the footprint guard - proven, twice, on demand - but they
   leave the concurrency test alone. See ADR-0044 Diversions.
-- The footprint guard reports that the ledger changed but not which process
-  changed it, and it has now false-positived twice in a day. Worth making it
-  name the writer.
+- The footprint guard now names the writer when one is still active, and a
+  write that stops still fails (ADR-0044 Diversions). Settled.
+- **Open, needs a call:** this repository is a project and a plugin sharing one
+  root, so ADR-0054's `CLAUDE.md` trips the directory's warning that a root
+  `CLAUDE.md` is not loaded as plugin context. It is the only warning left, and
+  it is what makes `claude plugin validate --strict` fail. Keep the note and
+  stop using bare `--strict` here (pinning the accepted warning instead), or
+  move this repo's own note somewhere the validator does not object and accept
+  that the plugin's own repository no longer practises ADR-0054.
 - What other environment has this never run in? The last pass found every bug
   by asking that rather than by reading code. macOS and Linux are still
   untested, `python` vs `python3` included.

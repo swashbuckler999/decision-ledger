@@ -553,7 +553,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**422 checks**, dependency-free. Each one drives a hook with the JSON payload
+**424 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -600,7 +600,7 @@ built and thrown away.
 
 > **v0.1.2 — early, and specific about why.**
 >
-> **Covered:** 422 unit checks and a 24-check session replay. Read-only passes
+> **Covered:** 424 unit checks and a 24-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —
