@@ -78,6 +78,10 @@ nothing, every time, without saying so.
   shell the trail was near-empty. It is now filled in from what changed, not
   from which tool changed it.
   See [ADR-0049](project-memory/decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md).
+- **Fixed:** the default briefing path was written in two places in the code
+  and they had drifted, so one of them pointed at a file the hooks do not
+  read. Also in this release because it was fixed after 0.1.1 was tagged.
+  See [ADR-0046](project-memory/decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md).
 
 Nothing in your ledger changes, and nothing is migrated.
 
