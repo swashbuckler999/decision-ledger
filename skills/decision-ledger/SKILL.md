@@ -97,6 +97,26 @@ with four hundred trivial records is as useless as an empty one. If you are
 unsure, ask yourself: *would someone six months from now waste a day
 rediscovering this?* If no, skip it.
 
+## If this is the project's first record
+
+Creating the ledger is not finished when the folders exist. Run once:
+
+```
+python "<plugin root>/scripts/continuity_note.py" --project "<project root>" --settings
+```
+
+This writes a short block at the top of the project's `CLAUDE.md` telling
+whoever opens this repository next -- on another machine, or under a Claude
+account with nothing installed -- that the ledger exists, that it is readable
+without the plugin, and that *adding* to it is not. The plugin cannot say this
+itself: a hook needs the plugin, and the case worth warning about is the one
+where the plugin is absent. `--settings` also declares the plugin in the
+project's `.claude/settings.json`, which cannot install anything but does make
+`/plugin` report `isn't installed here` rather than staying silent.
+
+It is idempotent and preserves the file's existing line endings, so running it
+again is safe. Tell the user you did it. See ADR-0054.
+
 ## How to write a record
 
 ### 1. Allocate the ID

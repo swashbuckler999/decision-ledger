@@ -110,3 +110,6 @@ carries the reasoning.
 - 2026-12-12 Fixed: four passages told readers to hand-edit hooks.json for python3, which the fallback has handled since ADR-0036 - see ADR-0053
 - 2026-12-12 AGENT-INSTALL troubleshooting: the PowerShell 5.1 `||` parse error is now listed by its exact message
 - 2026-12-12 Found: the footprint guard false-positives when the plugin is live in this repo; a candidate cause for the 1-in-7 flake - see ADR-0044 Diversions
+- 2026-12-12 **ADR-0054** Warn the next account in a file the plugin does not need - `docs/project-memory/decisions/ADR-0054-warn-the-next-account-in-a-file-the-plugin-does-.md`
+- 2026-12-12 Added: a continuity note in the project CLAUDE.md, so an account without the plugin is told the ledger exists and what stops (ADR-0054)
+- 2026-12-12 Fixed: the README stated 401 checks against a real 422; the suite now asserts its own stated count (ADR-0054 Diversions)

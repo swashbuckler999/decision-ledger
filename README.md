@@ -482,6 +482,28 @@ Mostly you do not. The hooks fire on their own and the agent invokes
 | `python "<plugin>\scripts\check_state.py" --project .` | Lists anything dropped from the state file that exists nowhere else |
 | `python "<plugin>\scripts\check_version.py"` | Which version you have, and whether a newer one is on disk |
 | `python "<plugin>\scripts\build_index.py" --project .` | After adding records by hand |
+| `python "<plugin>\scripts\continuity_note.py" --project . --settings` | To warn whoever opens this repository without the plugin |
+
+### When the next person has nothing installed
+
+The records are plain markdown in a visible directory, so anyone can read them
+with nothing installed. Adding to them is what needs the hooks -- and a plugin
+cannot warn you that it is absent, because the warning would need the plugin.
+
+So the warning lives in the repository instead. `continuity_note.py` writes a
+short block at the top of the project's `CLAUDE.md`: the ledger exists, it is
+readable as it stands, keeping it current is not automatic unless the plugin is
+installed, and here is the one command. Nothing runs on the newcomer's machine
+-- it is committed text, read as ordinary context. The block is delimited,
+idempotent, and keeps the file's existing line endings.
+
+`--settings` also declares the plugin in the project's `.claude/settings.json`.
+That cannot install anything -- a project's settings file never triggers a
+fetch -- but it makes `/plugin` report `isn't installed here` instead of saying
+nothing.
+
+The `decision-ledger` and `ledger-adopt` skills run this for you when they set
+a ledger up.
 
 ---
 
@@ -531,7 +553,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**401 checks**, dependency-free. Each one drives a hook with the JSON payload
+**422 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -578,7 +600,7 @@ built and thrown away.
 
 > **v0.1.2 — early, and specific about why.**
 >
-> **Covered:** 401 unit checks and a 24-check session replay. Read-only passes
+> **Covered:** 422 unit checks and a 24-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —

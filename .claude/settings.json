@@ -1,0 +1,13 @@
+{
+  "enabledPlugins": {
+    "decision-ledger@sayan-skills": true
+  },
+  "extraKnownMarketplaces": {
+    "sayan-skills": {
+      "source": {
+        "source": "github",
+        "repo": "swashbuckler999/decision-ledger"
+      }
+    }
+  }
+}

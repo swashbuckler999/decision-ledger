@@ -28,6 +28,7 @@ FAILED = []
 
 
 NAG = "nothing was written to the decision ledger"
+START_MARK = "<!-- decision-ledger:continuity:start -->"
 
 
 def check(name, condition, detail=""):
@@ -2581,6 +2582,81 @@ def test_the_install_docs_match_the_hook_commands():
               "python3" in text and ("falls back" in text or "try both" in text))
 
 
+def test_the_continuity_note_reaches_an_account_with_nothing_installed():
+    """The plugin cannot warn about its own absence, so the warning is text in
+    the repository instead -- see ADR-0054.
+
+    Everything here is about not damaging a file the project owns: the note
+    goes at the top where it is read, existing content and line endings
+    survive, a second run never duplicates it, and a settings file that is not
+    readable JSON is left exactly as found rather than replaced.
+    """
+    print()
+    print("The continuity note")
+    script = str(SCRIPTS / "continuity_note.py")
+    d = Path(tempfile.mkdtemp(prefix="ledger-note-"))
+    try:
+        run = lambda *a: subprocess.run(
+            [sys.executable, script, "--project", str(d), *a],
+            capture_output=True, text=True, timeout=30)
+
+        check("creates CLAUDE.md where there is none", run().returncode == 0)
+        md = d / "CLAUDE.md"
+        check("and the note is in it", START_MARK in md.read_text(encoding="utf-8"))
+
+        # A project's own file, with its own line endings.
+        md.write_bytes(b"# House rules\r\n\r\nNever force-push.\r\n")
+        run()
+        raw = md.read_bytes()
+        text = raw.decode("utf-8")
+        check("the note goes at the top, where it is read",
+              text.startswith(START_MARK), text[:60])
+        check("the project's own content survives",
+              "Never force-push." in text and "# House rules" in text)
+        check("CRLF line endings are preserved",
+              raw.count(b"\r\n") > 0 and raw.count(b"\n") == raw.count(b"\r\n"))
+
+        before = md.read_bytes()
+        out = run()
+        check("a second run changes nothing", md.read_bytes() == before,
+              out.stdout.strip())
+        check("and says so", "unchanged" in out.stdout)
+        check("the note appears exactly once",
+              md.read_text(encoding="utf-8").count(START_MARK) == 1)
+
+        # It must tell the reader how to know it is already installed,
+        # or it nags people who did what it asked.
+        body = md.read_text(encoding="utf-8")
+        check("it says how to tell the plugin is already active",
+              "# Project memory (decision-ledger)" in body)
+        check("it says the records are readable without the plugin",
+              "with nothing installed" in body)
+
+        # --settings must merge, never clobber.
+        s = d / ".claude" / "settings.json"
+        s.parent.mkdir(parents=True, exist_ok=True)
+        s.write_text(json.dumps({"permissions": {"allow": ["Bash(ls:*)"]},
+                                 "enabledPlugins": {"other@mkt": True}}),
+                     encoding="utf-8")
+        run("--settings")
+        got = json.loads(s.read_text(encoding="utf-8"))
+        check("other settings survive",
+              got.get("permissions") == {"allow": ["Bash(ls:*)"]})
+        check("another plugin's entry survives",
+              got["enabledPlugins"].get("other@mkt") is True)
+        check("ours is declared",
+              got["enabledPlugins"].get("decision-ledger@sayan-skills") is True)
+
+        s.write_text("not json at all", encoding="utf-8")
+        out = run("--settings")
+        check("a settings file it cannot parse is left untouched",
+              s.read_text(encoding="utf-8") == "not json at all")
+        check("and it says why rather than failing silently",
+              "not readable JSON" in out.stdout, out.stdout.strip())
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def make_plain_project():
     """A project with a ledger and no git at all -- the reporter's case."""
     d = Path(tempfile.mkdtemp(prefix="ledger-nogit-"))
@@ -2840,6 +2916,27 @@ def test_the_activity_trail_records_a_shell_written_file():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_the_readme_states_the_real_check_count():
+    """The README's count has now drifted from reality five times.
+
+    Fixing it a fifth time by hand would be the same mistake again, so the
+    suite asserts it instead. The count is only knowable once every other
+    check has run, so this one goes last and counts itself. See ADR-0054.
+    """
+    print()
+    print("The stated check count")
+    total = len(PASSED) + len(FAILED) + 1  # +1: this check
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    stated = sorted(set(int(n) for n in re.findall(r"\*\*(\d+) checks\*\*", readme)
+                        ) | set(int(n) for n in
+                                re.findall(r"(\d+) unit checks", readme)))
+    # Exactly one check, because `total` counts this one: two would make the
+    # arithmetic wrong by one, which is how the first draft of this failed.
+    check(f"every statement of the check count in the README says {total}",
+          stated == [total],
+          f"README says {stated or 'nothing'}, the suite runs {total}")
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -2903,6 +3000,7 @@ def main():
               test_the_two_defaults_tables_agree,
               test_the_readme_names_the_shipped_version,
               test_the_install_docs_match_the_hook_commands,
+              test_the_continuity_note_reaches_an_account_with_nothing_installed,
               test_protections_still_work_without_git,
               test_session_start_says_when_detection_is_degraded,
               test_the_tree_walk_is_bounded,
@@ -2921,6 +3019,12 @@ def main():
     except Exception as exc:
         FAILED.append("test_the_suite_leaves_this_repository_alone")
         print(f"  [FAIL] footprint check raised {exc!r}")
+
+    try:  # truly last: it counts the checks the others registered
+        test_the_readme_states_the_real_check_count()
+    except Exception as exc:
+        FAILED.append("test_the_readme_states_the_real_check_count")
+        print(f"  [FAIL] check-count check raised {exc!r}")
 
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
     if FAILED:

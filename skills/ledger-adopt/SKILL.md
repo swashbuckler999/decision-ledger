@@ -173,6 +173,18 @@ Make the directories for any record type the project lacks, and write the
 briefing. Do not create a changelog, journey or constraints file that is being
 adopted — the existing one is the file.
 
+## 5b. Leave a note for the next account
+
+```
+python "<plugin root>/scripts/continuity_note.py" --project "<project root>" --settings
+```
+
+An adopted project already has collaborators, which is exactly the case this
+covers: the next person may open it on another machine with nothing installed,
+and the ledger would go stale while still looking current. The note goes at the
+top of `CLAUDE.md`, is idempotent, and keeps the file's line endings. See
+ADR-0054.
+
 ## 6. Seed the briefing honestly
 
 Draft it from the project's own documents first, and only then from the code.
