@@ -27,6 +27,9 @@ PASSED = []
 FAILED = []
 
 
+NAG = "nothing was written to the decision ledger"
+
+
 def check(name, condition, detail=""):
     (PASSED if condition else FAILED).append(name)
     mark = "ok  " if condition else "FAIL"
@@ -236,8 +239,13 @@ def test_stop_gate_untracked_regression():
         rec.write_text("---\nid: ADR-0001\n---\n# ADR-0001\n", encoding="utf-8")
 
         out, _, _ = run_hook("stop_gate.py", {"cwd": str(d), "stop_hook_active": False})
-        check("silent when an untracked ledger record exists", out == "",
-              f"fired with: {out[:120]!r}")
+        # Not total silence any more: a session that changed code and
+        # recorded a decision gets the per-store summary (ADR-0047). What must
+        # not fire is the nag, which is what this regression is about.
+        check("the nag is silent when an untracked ledger record exists",
+              NAG not in context_of(out), f"fired with: {out[:120]!r}")
+        check("but the per-store summary is given",
+              "Recorded this session:" in context_of(out), context_of(out)[:120])
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -408,8 +416,8 @@ def test_adopt_existing_project():
             fh.write("- another entry\n")
         out2, _, _ = run_hook("stop_gate.py",
                               {"cwd": str(d), "stop_hook_active": False})
-        check("counts the adopted root changelog as a ledger file", out2 == "",
-              f"warned anyway: {out2[:90]!r}")
+        check("counts the adopted root changelog as a ledger file",
+              NAG not in context_of(out2), f"warned anyway: {out2[:90]!r}")
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -1631,8 +1639,10 @@ def test_recording_a_decision_still_silences_the_nag():
                        env=dict(os.environ, LEDGER_PROJECT_DIR=str(d)), timeout=30)
         out, _e, _c = run_hook("stop_gate.py", {"cwd": str(d),
                                                 "hook_event_name": "Stop"})
-        check("quiet once the decision is recorded", not context_of(out).strip(),
-              context_of(out)[:160])
+        check("the nag stops once the decision is recorded",
+              NAG not in context_of(out), context_of(out)[:160])
+        check("and the summary counts it",
+              "decisions 1" in context_of(out), context_of(out)[:160])
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -1877,8 +1887,8 @@ def test_a_committed_record_still_counts_as_recorded():
                        capture_output=True, text=True, timeout=30)
         out, _e, _c = run_hook("stop_gate.py", {"cwd": str(d),
                                                 "hook_event_name": "Stop"})
-        check("quiet while the record is still uncommitted",
-              not context_of(out).strip(), context_of(out)[:160])
+        check("no nag while the record is still uncommitted",
+              NAG not in context_of(out), context_of(out)[:160])
 
         commit_all(d, "Record the decision and the work")
         out, _e, _c = run_hook("stop_gate.py", {"cwd": str(d),
@@ -2194,9 +2204,15 @@ def test_version_check_reports_and_never_phones_home():
     for banned in ("urllib", "requests", "http.client", "socket", "curl"):
         check(f"makes no use of {banned}", banned not in src)
 
+    # Read the manifest rather than pinning a literal: a hard-coded "0.1.1"
+    # here failed the suite on the next version bump, which is a test breaking
+    # on a correct change.
+    declared = json.loads(
+        (ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
+    )["version"]
     check("reports this plugin's own version",
-          check_version.installed_version(ROOT) == "0.1.1",
-          str(check_version.installed_version(ROOT)))
+          check_version.installed_version(ROOT) == declared,
+          f"{check_version.installed_version(ROOT)} != {declared}")
 
     d = Path(tempfile.mkdtemp(prefix="ledger-ver-"))
     try:
@@ -2509,6 +2525,265 @@ def test_the_two_defaults_tables_agree():
           a["briefing"].endswith(led.STATE_FILE), a["briefing"])
 
 
+def make_plain_project():
+    """A project with a ledger and no git at all -- the reporter's case."""
+    d = Path(tempfile.mkdtemp(prefix="ledger-nogit-"))
+    lm = d / "docs" / "project-memory"
+    for sub in ("decisions", "rejections", "change-requests"):
+        (lm / sub).mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def test_protections_still_work_without_git():
+    """Issue 1 from a real install: no git meant every Stop protection off.
+
+    `changed_files` returned None whenever `git status` could not run, and
+    every warning was computed after that check -- so the unrecorded-work
+    nag, the missing-briefing warning AND the orphan guard on the briefing
+    were all silent, with no notice. The orphan guard is the one that matters
+    most: the briefing is the only mutable file in the ledger, and without git
+    there is nothing to recover a deleted line from.
+    """
+    print("\nA project without git")
+    d = make_plain_project()
+    try:
+        rec = d / "docs" / "project-memory" / "decisions" / "ADR-0001-x.md"
+        rec.write_text("---\nid: ADR-0001\n---\n# ADR-0001: Use zstd\n",
+                       encoding="utf-8")
+        p = {"cwd": str(d), "hook_event_name": "Stop", "session_id": "s1"}
+
+        out, _e, code = run_hook("stop_gate.py", p)
+        ctx = context_of(out)
+        check("exits 0", code == 0, f"code={code}")
+        check("the missing-briefing warning fires",
+              "no briefing file" in ctx, ctx[:160])
+
+        # ...and is not repeated every turn: de-duplication used to need the
+        # git directory, so it degraded in exactly the case where the
+        # reminders were newly firing.
+        out2, _e, _c = run_hook("stop_gate.py", p)
+        check("and is not repeated on the next turn",
+              "no briefing file" not in context_of(out2), context_of(out2)[:160])
+
+        # The orphan guard, the one with no recovery behind it.
+        # The guard compares against the last COMMITTED version, so without
+        # git it had nothing to compare and making it run was not enough on
+        # its own. SessionStart now keeps a verbatim copy (ADR-0050).
+        state = d / "docs" / "project-memory" / "00-PROJECT-STATE.md"
+        state.write_text(
+            "# State\n\nThe broker rejects orders outside the Frankfurt "
+            "session window.\n", encoding="utf-8")
+        run_hook("session_start.py", dict(p, hook_event_name="SessionStart"))
+        snap = (d / "docs" / "project-memory" / "activity" / ".cache"
+                / "ledger-briefing-snapshot")
+        check("SessionStart keeps a copy of the briefing", snap.is_file())
+        check("and it is the briefing, verbatim",
+              "Frankfurt" in snap.read_text(encoding="utf-8"))
+
+        state.write_text("# State\n\nNothing to see.\n", encoding="utf-8")
+        out3, _e, _c = run_hook("stop_gate.py", dict(p, session_id="s2"))
+        ctx3 = context_of(out3)
+        check("the orphan guard on the briefing fires",
+              "exists nowhere else" in ctx3, ctx3[:200])
+        check("and it does not promise a git recovery that does not exist",
+              "remains in git" not in ctx3 and "no git history" in ctx3,
+              ctx3[-200:])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_session_start_says_when_detection_is_degraded():
+    """"Please make the plugin say so once when it cannot detect changes."
+
+    Silent failure of a protection is the worst mode, because the user
+    believes the ledger is guarding them.
+    """
+    print("\nDegraded detection is announced")
+    d = make_plain_project()
+    g = make_repo()
+    try:
+        out, _e, _c = run_hook("session_start.py",
+                               {"cwd": str(d), "hook_event_name": "SessionStart"})
+        ctx = context_of(out)
+        check("a non-git project is told", "## Change detection" in ctx, ctx[-300:])
+        check("it says why", "not a git repository" in ctx)
+        check("it names the one file that can lose content",
+              "00-PROJECT-STATE.md" in ctx.split("## Change detection")[-1])
+        check("it warns that deletions are invisible",
+              "deleted file" in ctx)
+
+        out2, _e, _c = run_hook("session_start.py",
+                                {"cwd": str(g), "hook_event_name": "SessionStart"})
+        check("a git project is told nothing",
+              "## Change detection" not in context_of(out2))
+
+        # Read from source rather than importing: session_start runs its hook
+        # body at import time, which blocks reading stdin.
+        src = (SCRIPTS / "session_start.py").read_text(encoding="utf-8")
+        check("git is the one source with no note",
+              'if source == "git":\n        return None' in src, "")
+        check("all four sources are handled",
+              all(t in src for t in ('"walk"', '"partial-walk"', "NONE_AT_ALL")))
+        check("the hopeless case says detection is unavailable",
+              "unavailable" in src.split("NONE_AT_ALL = ")[1][:300])
+        check("the partial case says only part is watched",
+              "part of it is being watched" in src)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(g, ignore_errors=True)
+
+
+def test_the_tree_walk_is_bounded():
+    print("\nThe tree walk")
+    sys.path.insert(0, str(SCRIPTS))
+    import _ledger as L
+    d = Path(tempfile.mkdtemp(prefix="ledger-walk-"))
+    try:
+        (d / "keep.py").write_text("x\n", encoding="utf-8")
+        (d / ".claude").mkdir()
+        (d / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        for skip in ("node_modules", ".venv", "__pycache__", "dist", ".git"):
+            (d / skip).mkdir()
+            (d / skip / "huge.bin").write_text("x" * 10, encoding="utf-8")
+
+        paths, complete = L.tree_paths(d)
+        check("walk completes", complete)
+        check("real code is seen", "keep.py" in paths)
+        check("a dotted config directory is NOT skipped",
+              ".claude/settings.json" in paths)
+        for skip in ("node_modules", ".venv", "__pycache__", "dist", ".git"):
+            check(f"{skip}/ is skipped",
+                  not any(p.startswith(skip + "/") for p in paths))
+
+        for i in range(30):
+            (d / f"f{i}.txt").write_text("x", encoding="utf-8")
+        capped, complete2 = L.tree_paths(d, cap=10)
+        check("the cap is honoured", len(capped) == 10, str(len(capped)))
+        check("and reported as incomplete", complete2 is False)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_git_appearing_mid_session_does_not_confuse_the_baseline():
+    """A project that starts without git and gets `git init` later.
+
+    The two sources are not comparable -- git lists dirty paths, a walk lists
+    every file -- so a baseline from the other source is treated as absent and
+    the gate over-reports for one turn. That is the safe direction; silently
+    diffing two incompatible sets is not.
+    """
+    print("\ngit init mid-session")
+    d = make_plain_project()
+    try:
+        p = {"cwd": str(d), "hook_event_name": "Stop", "session_id": "s1"}
+        (d / "code.py").write_text("x\n", encoding="utf-8")
+        run_hook("session_start.py", dict(p, hook_event_name="SessionStart"))
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=d, check=True)
+        subprocess.run(["git", "config", "user.email", "t@t.t"], cwd=d, check=True)
+        subprocess.run(["git", "config", "user.name", "t"], cwd=d, check=True)
+        out, _e, code = run_hook("stop_gate.py", p)
+        check("exits 0", code == 0, f"code={code}")
+        check("and still warns about the unrecorded change",
+              NAG in context_of(out), context_of(out)[:200])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_per_store_summary_sees_a_partly_recorded_session():
+    """Issue 2: the gate is binary, so it cannot see what was missed.
+
+    The reporter's project had adopted its own DECISIONS.md, so a decision got
+    written most sessions, so the gate was permanently satisfied -- and three
+    rejections and a constraint went unrecorded over three days, in silence.
+    """
+    print("\nThe per-store summary")
+    d = make_repo()
+    try:
+        commit_all(d)
+        p = {"cwd": str(d), "hook_event_name": "Stop", "session_id": "sess-A"}
+        run_hook("session_start.py", dict(p, hook_event_name="SessionStart"))
+        (d / "model.py").write_text("x = 1\n", encoding="utf-8")
+        subprocess.run([sys.executable, str(SCRIPTS / "new_record.py"),
+                        "--project", str(d), "adr", "Store ticks as Parquet"],
+                       capture_output=True, text=True, timeout=30)
+
+        out, _e, _c = run_hook("stop_gate.py", p)
+        ctx = context_of(out)
+        check("the nag is satisfied", NAG not in ctx, ctx[:120])
+        check("but the counts are given", "Recorded this session:" in ctx, ctx[:160])
+        check("decisions counted", "decisions 1" in ctx, ctx[:200])
+        check("rejections shown at zero", "rejections 0" in ctx, ctx[:200])
+        check("change requests shown at zero", "change requests 0" in ctx)
+        check("constraints shown at zero", "constraints 0" in ctx)
+        check("and it stays short", len(ctx.strip().splitlines()) <= 8,
+              str(len(ctx.strip().splitlines())))
+
+        out2, _e, _c = run_hook("stop_gate.py", p)
+        check("once per session, not once per turn",
+              "Recorded this session:" not in context_of(out2),
+              context_of(out2)[:160])
+
+        out3, _e, _c = run_hook("stop_gate.py", dict(p, session_id="sess-B"))
+        check("but again in a new session",
+              "Recorded this session:" in context_of(out3),
+              context_of(out3)[:160])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_summary_is_silent_when_nothing_was_recorded():
+    """The nag covers that case; the two must never both fire."""
+    print("\nThe summary never doubles up with the nag")
+    d = make_repo()
+    try:
+        commit_all(d)
+        p = {"cwd": str(d), "hook_event_name": "Stop", "session_id": "sess-C"}
+        run_hook("session_start.py", dict(p, hook_event_name="SessionStart"))
+        (d / "model.py").write_text("x = 1\n", encoding="utf-8")
+        ctx = context_of(run_hook("stop_gate.py", p)[0])
+        check("the nag fires", NAG in ctx, ctx[:120])
+        check("the summary does not", "Recorded this session:" not in ctx, ctx[:200])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_activity_trail_records_a_shell_written_file():
+    """Issue 3: in bypass-permissions mode the trail was near-empty.
+
+    PostToolUse matches Edit|Write|NotebookEdit, so a heredoc or a `sed -i`
+    left nothing. Matching Bash stays rejected (REJ-0003); the tree knows what
+    changed, so Stop fills the trail in from the diff instead.
+    """
+    print("\nThe activity trail and shell edits")
+    d = make_repo()
+    try:
+        commit_all(d)
+        p = {"cwd": str(d), "hook_event_name": "Stop", "session_id": "sess-D"}
+        run_hook("session_start.py", dict(p, hook_event_name="SessionStart"))
+        (d / "feed.py").write_text("written by a heredoc\n", encoding="utf-8")
+        (d / "by_tool.py").write_text("written by Write\n", encoding="utf-8")
+        run_hook("post_tool_use.py", {"cwd": str(d), "tool_name": "Write",
+                                      "tool_input": {"file_path": str(d / "by_tool.py")}})
+        run_hook("stop_gate.py", p)
+
+        trail = sorted((d / "docs" / "project-memory" / "activity").glob("*.md"))
+        text = "\n".join(t.read_text(encoding="utf-8") for t in trail)
+        check("the shell-written file is in the trail",
+              "`feed.py`" in text, text[:200])
+        check("the tool-written file is there once, not twice",
+              text.count("`by_tool.py`") == 1, text[:300])
+        check("and the ledger's own files are not logged",
+              "project-memory" not in text, text[:300])
+
+        run_hook("stop_gate.py", p)
+        text2 = "\n".join(t.read_text(encoding="utf-8")
+                          for t in sorted((d / "docs" / "project-memory" / "activity").glob("*.md")))
+        check("a second Stop does not duplicate the entry",
+              text2.count("`feed.py`") == 1, text2[:300])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -2569,7 +2844,14 @@ def main():
               test_a_project_scope_enable_creates_the_ledger,
               test_a_project_with_its_own_notes_is_never_given_a_second_set,
               test_the_scope_signal_reads_only_a_real_project_enable,
-              test_the_two_defaults_tables_agree):
+              test_the_two_defaults_tables_agree,
+              test_protections_still_work_without_git,
+              test_session_start_says_when_detection_is_degraded,
+              test_the_tree_walk_is_bounded,
+              test_git_appearing_mid_session_does_not_confuse_the_baseline,
+              test_the_per_store_summary_sees_a_partly_recorded_session,
+              test_the_summary_is_silent_when_nothing_was_recorded,
+              test_the_activity_trail_records_a_shell_written_file):
         try:
             t()
         except Exception as exc:  # a crashing test is a failing test

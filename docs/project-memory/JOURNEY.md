@@ -1079,3 +1079,66 @@ flagged that message as a rejection and said to record it verbatim before the
 session ended — which is how REJ-0009 exists and quotes the user rather than
 paraphrasing them. The enforcement layer earned its place on the one occasion
 it was pointed at a decision about itself.
+
+## 2026-12-12 — The eighth instrument: a user who read the source
+
+A third install report arrived, from a research project where most file edits
+go through the shell. Three findings, ordered by how much the reporter thought
+they mattered, with the shared cause diagnosed before any of them were filed.
+This is the first report that came with a design.
+
+**What they found.** In a project without git, every Stop-hook protection was
+silently off — the nag, the missing-briefing warning and the orphan guard. The
+gate's binary condition could not see a session that recorded one kind of thing
+and missed another. And the activity trail, in bypass-permissions mode, held
+one line for a full day of substantial work.
+
+**What they got right that nothing here had seen.** That the code contradicted
+its own docstring: `changed_files` says over-reporting is the safe direction
+when it cannot tell, and the no-git path did the opposite and went quiet. That
+de-duplication degraded in the same case, so the reminders that were not firing
+would also have repeated. That a project which gains `git init` later has these
+protections switch on at an arbitrary moment, and the unguarded stretch before
+it is afterwards indistinguishable from a stretch where nothing happened.
+
+**Routes not taken.** Their own first proposal — match `Bash` and diff `git
+status` around each call — they rejected themselves, because it moves the git
+dependency somewhere new rather than removing it. Recorded in ADR-0047 because
+the reasoning is worth keeping and they got to it first. Parsing `.gitignore`
+in the fallback walk was rejected here: a half-correct glob parser's failure
+mode is a silent protection gap, which is the defect being fixed (REJ-0010).
+
+**Where their framing needed correcting.** They believed the Stop gate was
+blind to shell edits. It is not, where git exists: `git status` does not care
+which tool wrote a file, and a shell-appended file was named by the gate on
+the next turn. So the tree walk became a *fallback* rather than a replacement,
+and git stayed primary — it is the only one of the two that can see a deletion,
+which is the loss this plugin cares most about. The blindness was real but
+confined to the activity trail, which is why it survived: nothing the plugin
+promises rests on that file, so nothing broke visibly. It was simply useless
+in the mode they work in, and `wrap-session` reads it.
+
+**The thing that was worse than reported.** Writing the regression test for the
+orphan guard, it failed — and not because of the test. `find_orphans` compares
+the briefing against `git show HEAD:<path>`. Without git that returns nothing,
+so the guard found no orphans, every time, in silence. Two independent git
+dependencies in the same protection, one behind the other. Making the visible
+one work would have produced a guard that ran, found nothing and reported
+nothing: indistinguishable from a working one. ADR-0050.
+
+And two messages promised a recovery that does not exist — "The previous
+version remains in git" and "git show HEAD:…", both printed unconditionally.
+About the one file that can lose content, in the one environment with nothing
+to get it back from. The worst wrong answer either message could give.
+
+**A rule broken while fixing something else.** The per-store summary was first
+written as a 25-line block. It fires on every productive session, which is
+exactly the frequency at which a long message becomes the noise REJ-0004
+exists to avoid — this project's own rule. Cut to two lines and a count before
+it was committed.
+
+**The lesson, stated plainly.** A protection can fail twice over, and fixing
+the layer you can see tells you nothing about the one underneath. The only
+reason the second failure was caught is that the test asserted the warning
+*text*. A test that had checked `exits 0` would have passed, and this round
+would have shipped a guard that looked fixed.

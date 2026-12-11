@@ -193,8 +193,11 @@ def main():
         # ------------------------------------------------ 8
         turn(8, "the session ends again, this time with a record")
         r = hook("stop_gate.py", {"hook_event_name": "Stop"}, d)
-        check("the gate is satisfied", not r["context"].strip(),
+        check("the gate is satisfied",
+              "nothing was written to the decision ledger" not in r["context"],
               r["context"][:160])
+        check("and the session is told what it did record",
+              "decisions 1" in r["context"], r["context"][:160])
 
         # ------------------------------------------------ 9
         turn(9, "the context fills up and is compacted")

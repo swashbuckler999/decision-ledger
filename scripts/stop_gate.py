@@ -49,8 +49,15 @@ committed:
   narrative, or an open question  -> {journey}
 
 If it is genuinely obsolete, removing it is correct and you can ignore this.
-The previous version remains in git until the working tree is committed.
+{recovery}
 """
+
+# Said only where it is true. Promising a recovery that does not exist, about
+# the one file that can lose content, in the one environment with no history,
+# would be the worst wrong answer this hook could give.
+IN_GIT = "The previous version remains in git until the working tree is committed."
+NO_GIT = ("This project has no git history: there is no previous version of "
+          "that file to recover from.")
 
 
 BRIEFING_MESSAGE = """This project has {n} ledger record(s) but no briefing file ({state}).
@@ -76,13 +83,13 @@ def missing_briefing_warning(cwd, payload):
     n = sum(len(L.records(k, payload)) for k in L.KIND_KEY)
     if not n:
         return None  # nothing recorded yet; nothing to brief
-    if already_reported(cwd, "last-briefing", str(n)):
+    if already_reported(cwd, "last-briefing", str(n), payload):
         return None
     return BRIEFING_MESSAGE.format(
         n=n, state=L.path_for("briefing", payload).name, cap=L.STATE_MAX_LINES)
 
 
-def changed_files(cwd):
+def changed_files(cwd, payload=None):
     """What this session changed -- not everything the tree happens to be
     carrying.
 
@@ -94,14 +101,18 @@ def changed_files(cwd):
     output was a false positive, and a reminder that cries wolf is one people
     learn to dismiss -- the failure REJ-0004 exists to avoid.
 
-    With no baseline -- git unavailable, or SessionStart never ran -- every
-    dirty path is reported, as before. Over-reporting is the safe direction
-    when the hook genuinely cannot tell.
+    With no baseline -- SessionStart never ran, or it ran against a different
+    detection source -- every path is reported, as before. Over-reporting is
+    the safe direction when the hook genuinely cannot tell.
+
+    Detection no longer requires git: without it the project is walked and
+    fingerprinted directly. Returns None only when nothing at all can be
+    told, and the caller no longer goes quiet in that case.
     """
-    now = L.dirty_paths(cwd)
+    now, source = L.changed_paths(cwd, payload)
     if now is None:
         return None
-    base = L.read_session_baseline(cwd)
+    base = L.read_session_baseline(cwd, payload, source=source)
     if not base:
         return list(now)
     was = base.get("paths") or {}
@@ -122,21 +133,23 @@ def recorded_this_session(cwd, files, payload):
     """
     if any(L.is_recording_path(f, payload) for f in files):
         return True
-    base = L.read_session_baseline(cwd) or {}
+    base = L.read_session_baseline(cwd, payload) or {}
     return any(L.is_recording_path(p, payload)
                for p in L.committed_since(cwd, base.get("head")))
 
 
-def already_reported(cwd, key, digest):
+def already_reported(cwd, key, digest, payload=None):
     """Report once per distinct situation, not once per turn."""
-    # The real git directory, which in a worktree is not cwd/.git -- that is a
-    # file there, so mkdir raised FileExistsError, the marker was never
-    # written, and the de-duplication this function exists for silently did
-    # nothing: the same reminder every single turn.
-    gd = L.git_dir(cwd)
-    if gd is None:
+    # The git directory where there is one -- in a worktree that is not
+    # cwd/.git, which is a file there, so mkdir raised FileExistsError, the
+    # marker was never written, and the de-duplication this function exists
+    # for silently did nothing: the same reminder every single turn. Without
+    # git it goes in the activity cache, so de-duplication works there too
+    # rather than degrading in the one case where the reminders are new.
+    sd = L.state_dir(cwd, payload)
+    if sd is None:
         return False  # cannot remember; warn rather than go quiet
-    marker = gd / f"ledger-{key}"
+    marker = sd / f"ledger-{key}"
     try:
         if marker.is_file() and marker.read_text(encoding="utf-8").strip() == digest:
             return True
@@ -164,18 +177,21 @@ def orphan_warning(cwd, payload):
         return None
     if not orphans:
         return None
-    if already_reported(cwd, "last-orphans", digest_of(orphans)):
+    if already_reported(cwd, "last-orphans", digest_of(orphans), payload):
         return None
     listing = "\n".join(f"  {line}" for line in orphans[:15])
     if len(orphans) > 15:
         listing += f"\n  ...and {len(orphans) - 15} more"
     return ORPHAN_MESSAGE.format(state=L.rel_path("briefing", payload),
                                  orphans=listing,
+                                 recovery=IN_GIT if L.is_git_repo(cwd) else NO_GIT,
                                  constraints=L.rel_path("constraints", payload),
                                  journey=L.rel_path("journey", payload))
 
 
 def unrecorded_warning(cwd, files, payload):
+    if files is None:
+        return None  # detection unavailable; SessionStart has already said so
     # Three buckets, not two. The activity trail is a ledger path but not a
     # recording, so it belongs in neither: counting it as code would nag about
     # the plugin's own bookkeeping, and counting it as a recording silences the
@@ -184,12 +200,109 @@ def unrecorded_warning(cwd, files, payload):
     code_touched = [f for f in files if not L.is_ledger_path(f, payload)]
     if not code_touched or ledger_touched:
         return None
-    if already_reported(cwd, "last-nag", digest_of(code_touched)):
+    if already_reported(cwd, "last-nag", digest_of(code_touched), payload):
         return None
     listing = "\n".join(f"  {f}" for f in code_touched[:20])
     if len(code_touched) > 20:
         listing += f"\n  ...and {len(code_touched) - 20} more"
     return MESSAGE.format(changed=listing)
+
+
+# The stores a session can record into, in the order the summary lists them.
+STORES = (("decisions", "decisions"),
+          ("rejections", "rejections"),
+          ("change_requests", "change requests"),
+          ("constraints", "constraints"),
+          ("journey", "journey"))
+
+SUMMARY_MESSAGE = """\
+Recorded this session: {counts}
+
+Check the zeros against what actually happened: an option tried and dropped is
+a rejection, a change of direction is a change request, an environment rule
+you discovered goes in constraints. Write any that happened. If they are
+genuinely zero, ignore this.
+"""
+
+
+def store_summary_warning(cwd, files, payload):
+    """A session that recorded one kind of thing and missed another.
+
+    The gate above is binary -- recorded *anything* versus recorded *nothing*
+    -- so it cannot see a session that recorded one kind of thing and missed
+    another. That bites hardest in the projects `ledger-adopt` exists for: a
+    reporter whose project had adopted its own DECISIONS.md wrote a decision
+    most sessions, which kept the gate permanently satisfied, and over three
+    days missed three rejections and an environment constraint in silence.
+    Note the inversion -- the better kept the project's decision file, the
+    more reliably the warning is suppressed.
+
+    Fires only where the nag above is silent by construction -- code changed
+    AND something was recorded -- so the two can never both appear, and once
+    per session rather than once per distinct change set: this is a prompt to
+    think, not a report of a specific file.
+
+    Kept to two lines and a count on purpose. It fires on every productive
+    session, which is exactly the frequency at which a long message becomes
+    the noise REJ-0004 exists to avoid; the reasoning lives in ADR-0048, not
+    in every session's context.
+    """
+    if files is None:
+        return None
+    if not any(not L.is_ledger_path(f, payload) for f in files):
+        return None  # no code changed: nothing to have recorded about
+    if not any(L.is_recording_path(f, payload) for f in files):
+        return None  # nothing recorded at all: that is the nag's job
+
+    counts = []
+    for key, label in STORES:
+        try:
+            owned = L.path_for(key, payload).relative_to(
+                L.project_dir(payload)).as_posix()
+        except Exception:
+            continue
+        n = sum(1 for f in files
+                if Path(f).as_posix() == owned
+                or Path(f).as_posix().startswith(owned.rstrip("/") + "/"))
+        counts.append(f"{label} {n}")
+
+    if not counts:
+        return None
+    session = str(payload.get("session_id") or "no-session-id")
+    if already_reported(cwd, "last-stores", session, payload):
+        return None
+    return SUMMARY_MESSAGE.format(counts=", ".join(counts))
+
+
+def complete_the_trail(cwd, files, payload):
+    """Record files that changed without a PostToolUse entry to explain them.
+
+    The trail matches `Edit|Write|NotebookEdit`, so a file written by a
+    heredoc, a `sed -i`, a build step or an external editor left no entry. In
+    the permission modes that encourage the shell that is not under-recording
+    but near-total blindness: a reporter's trail for a full day of substantial
+    work held one line, the compaction checkpoint.
+
+    Matching `Bash` too was rejected and stays rejected -- it would log every
+    `ls` and still could not say which commands wrote anything (REJ-0003's
+    reasoning). This takes the other direction the reporter proposed: ask the
+    tree what changed, not the tool call. One line per file per day, written
+    at Stop, so the trail is complete however the file was changed.
+    """
+    if not files:
+        return
+    code = [f for f in files if not L.is_ledger_path(f, payload)]
+    if not code:
+        return
+    try:
+        day = L.activity_dir(payload) / f"{L.today()}.md"
+        seen = day.read_text(encoding="utf-8") if day.is_file() else ""
+        for f in sorted(code)[:200]:
+            if f"`{f}`" in seen:
+                continue  # a tool call already explained this one
+            L.append_line(day, f"- {L.now_iso()} changed `{f}`")
+    except Exception:
+        pass  # working notes: never worth failing a session over
 
 
 def body():
@@ -200,13 +313,25 @@ def body():
         return
 
     cwd = L.project_dir(payload)
-    files = changed_files(cwd)
-    if files is None:
-        return  # not a git repo, or git unavailable: stay quiet
+    files = changed_files(cwd, payload)
 
+    # `files is None` means detection failed outright, which no longer silences
+    # the rest of this hook. It used to: every warning was computed after an
+    # early return, so in a project without git the orphan guard on the
+    # briefing was off -- the only mutable file in the ledger, in the one
+    # environment with no git history to recover it from, with no notice to
+    # the user that anything had been switched off. See ADR-0047. The two
+    # warnings that read the ledger rather than the tree work regardless, so
+    # they now run first and unconditionally.
     warnings = [w for w in (orphan_warning(cwd, payload),
                             missing_briefing_warning(cwd, payload),
-                            unrecorded_warning(cwd, files, payload)) if w]
+                            unrecorded_warning(cwd, files, payload),
+                            store_summary_warning(cwd, files, payload)) if w]
+
+    # After the warnings are computed from `files`, never before: this writes
+    # into the activity folder, and the folder is deliberately not evidence of
+    # anything being recorded (ADR-0028).
+    complete_the_trail(cwd, files, payload)
     if not warnings:
         return
     text = "\n\n".join(warnings)

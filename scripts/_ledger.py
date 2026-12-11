@@ -326,6 +326,117 @@ def git_dir(root):
     return _GIT_DIR_CACHE[key]
 
 
+# Directories never worth walking: dependency trees, build output, caches.
+# Other dot-directories are kept on purpose -- `.claude` and `.github` hold
+# real decisions, and a change there is work like any other.
+SKIP_DIRS = {
+    ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env",
+    "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox",
+    "dist", "build", "out", "target", ".next", ".nuxt", ".parcel-cache",
+    ".gradle", ".terraform", "vendor", ".idea", ".vs", ".cache",
+}
+TREE_FILE_CAP = 20000
+TREE_SECONDS_CAP = 5.0
+
+
+def tree_paths(root, cap=TREE_FILE_CAP, seconds=TREE_SECONDS_CAP):
+    """Fingerprint every file in the project without asking git.
+
+    Returns ({path: "<size>:<mtime>"}, complete) or (None, False).
+
+    This exists because change detection used to be git and nothing else, so
+    in a project without git every Stop-hook protection was off -- including
+    the orphan guard on the briefing, which is the only mutable file here and
+    therefore the only place content can be lost outright. A reporter put it
+    exactly right: the single file that can lose content, in the one
+    environment with no recovery, with its only guard disabled and no notice
+    to the user. See ADR-0047.
+
+    No `.gitignore` parsing. A half-correct glob implementation is a bug
+    factory, and getting it wrong in the lenient direction means naming a
+    generated file as changed -- over-reporting, which is the safe direction
+    this module already chooses elsewhere. The skip list plus the cap carries
+    it; see REJ-0010.
+    """
+    root = Path(root)
+    found = {}
+    complete = True
+    deadline = time.monotonic() + seconds
+    try:
+        for dirpath, dirnames, filenames in os.walk(root, onerror=None):
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+            for name in sorted(filenames):
+                full = Path(dirpath) / name
+                try:
+                    rel = full.relative_to(root).as_posix()
+                except ValueError:
+                    continue
+                try:
+                    st = full.stat()
+                    found[rel] = f"{st.st_size}:{int(st.st_mtime)}"
+                except OSError:
+                    found[rel] = "?"
+                if len(found) >= cap:
+                    return found, False
+            if time.monotonic() > deadline:
+                complete = False
+                break
+    except Exception:
+        return (found, False) if found else (None, False)
+    return found, complete
+
+
+def changed_paths(cwd, payload=None):
+    """What the tree holds now, and how we found out.
+
+    Returns (paths, source) where source is one of:
+
+      "git"           git reported it: modified and untracked paths
+      "walk"          every file in the project, fingerprinted directly
+      "partial-walk"  the walk hit its cap or its clock
+      "none"          neither worked; nothing can be told
+
+    Git stays the fast path where it exists, and it is more than an
+    optimisation: it honours `.gitignore` exactly and it reports deletions,
+    which a walk cannot see. But it is no longer the only source, so the
+    protections no longer switch on and off with `git init`. The source is
+    stored in the baseline and a baseline from a different source is treated
+    as absent, because the two sets are not comparable: git lists only dirty
+    paths, a walk lists all of them.
+    """
+    if is_git_repo(cwd):
+        paths = dirty_paths(cwd)
+        if paths is not None:
+            return paths, "git"
+    paths, complete = tree_paths(cwd)
+    if paths is None:
+        return None, "none"
+    return paths, ("walk" if complete else "partial-walk")
+
+
+def state_dir(cwd, payload=None):
+    """Where the hooks keep their own state: baselines and de-dup markers.
+
+    The git directory when there is one -- it is outside the working tree, so
+    nothing appears in the user's diff, and `git_dir` already resolves it
+    correctly in a worktree. Without git it goes in a cache folder inside the
+    activity trail, which ignores everything but its own `.gitignore`, so a
+    project that gains git later does not suddenly carry these files.
+
+    Returns None when there is nowhere to write, in which case the callers
+    warn rather than go quiet.
+    """
+    gd = git_dir(cwd)
+    if gd is not None:
+        return gd
+    try:
+        folder = activity_dir(payload) / ".cache"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+    except Exception:
+        return None
+
+
 def dirty_paths(cwd):
     """Every path git reports as modified or untracked, with its fingerprint.
 
@@ -358,26 +469,69 @@ def dirty_paths(cwd):
     return found
 
 
-def write_session_baseline(cwd):
-    """Record what was already dirty when the session started.
+def write_session_baseline(cwd, payload=None):
+    """Record the state of the tree at session start.
 
     Without this the Stop hook reported every untracked file in the working
     tree as an unrecorded change of this session -- editor settings, local
     scratch, anything not yet gitignored. A live session had it flag a file it
     had never written to. The warning that matters then looks exactly like the
     noise, which is how a reminder gets ignored.
+
+    Returns the detection source -- "git", "walk", "partial-walk" or "none" --
+    so SessionStart can say so in one line when it is anything but "git". A
+    protection that has quietly switched itself off is the worst mode there
+    is, because the user believes it is guarding them.
     """
-    gd = git_dir(cwd)
-    paths = dirty_paths(cwd)
-    if gd is None or paths is None:
+    paths, source = changed_paths(cwd, payload)
+    sd = state_dir(cwd, payload)
+    if sd is None or paths is None:
+        return "none"
+    try:
+        (sd / "ledger-baseline").write_text(
+            json.dumps({"paths": paths, "head": head_sha(cwd),
+                        "source": source}),
+            encoding="utf-8")
+    except OSError:
+        return "none"
+    return source
+
+
+BRIEFING_SNAPSHOT = "ledger-briefing-snapshot"
+
+
+def write_briefing_snapshot(cwd, payload=None):
+    """Keep a copy of the briefing as it was when the session started.
+
+    The orphan guard compares the briefing against its last *committed*
+    version, so without git it had nothing to compare against -- making the
+    warning run (ADR-0047) was not enough on its own. One capped file, at most
+    150 lines by its own rule, so a verbatim copy costs nothing and is the
+    only way to answer "did this session drop a line" where there is no
+    history. See ADR-0050.
+    """
+    sd = state_dir(cwd, payload)
+    path = path_for("briefing", payload)
+    if sd is None or not path.is_file():
         return False
     try:
-        (gd / "ledger-baseline").write_text(
-            json.dumps({"paths": paths, "head": head_sha(cwd)}),
+        (sd / BRIEFING_SNAPSHOT).write_text(
+            path.read_text(encoding="utf-8-sig", errors="replace"),
             encoding="utf-8")
         return True
     except OSError:
         return False
+
+
+def read_briefing_snapshot(cwd, payload=None):
+    """The session-start copy of the briefing, or None."""
+    sd = state_dir(cwd, payload)
+    if sd is None:
+        return None
+    try:
+        return (sd / BRIEFING_SNAPSHOT).read_text(encoding="utf-8")
+    except Exception:
+        return None
 
 
 def head_sha(cwd):
@@ -408,18 +562,29 @@ def committed_since(cwd, base_head):
     return [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
 
 
-def read_session_baseline(cwd):
-    """The session-start snapshot: {"paths": {...}, "head": sha}, or None."""
-    gd = git_dir(cwd)
-    if gd is None:
+def read_session_baseline(cwd, payload=None, source=None):
+    """The session-start snapshot: {"paths": {...}, "head": sha}, or None.
+
+    A baseline taken from a different source than the caller is now using is
+    reported as absent. A project that starts without git and gets `git init`
+    mid-session would otherwise diff a full file listing against a list of
+    dirty paths and call almost everything changed. Over-reporting on that one
+    turn is right; silently comparing two incompatible sets is not.
+    """
+    sd = state_dir(cwd, payload)
+    if sd is None:
         return None
     try:
-        data = json.loads((gd / "ledger-baseline").read_text(encoding="utf-8"))
+        data = json.loads((sd / "ledger-baseline").read_text(encoding="utf-8"))
     except Exception:
         return None
     if isinstance(data, dict) and "paths" in data:
+        if source is not None and data.get("source", "git") != source:
+            return None
         return data
-    # An older baseline held the path map alone.
+    # An older baseline held the path map alone. Those were always from git.
+    if source is not None and source != "git":
+        return None
     return {"paths": data if isinstance(data, dict) else {}, "head": None}
 
 

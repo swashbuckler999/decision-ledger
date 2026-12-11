@@ -1,6 +1,6 @@
 # Project state
 
-**Updated:** 2026-11-26
+**Updated:** 2026-12-12
 
 Read this first. It is capped at 150 lines on purpose: it is the briefing, not
 the history. Detail lives in the numbered records; see `INDEX.md` for the map.
@@ -26,15 +26,19 @@ Working skeleton, not yet exercised in anger.
   `ledger-adopt`, `ledger-backfill` — done
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 352 unit checks (`tests/test_hooks.py`) plus a 23-check
+- Tests — 399 unit checks (`tests/test_hooks.py`) plus a 24-check
   twelve-turn session replay (`tests/simulate_session.py`), no model needed.
-  One of the 318 is a footprint guard: the suite now fails if it writes
-  anything into this project's own ledger, which it had been doing for two
-  days without a single check noticing (ADR-0044)
+  One of them is a footprint guard: the suite fails if it writes anything
+  into this project's own ledger, which it had been doing for two days
+  without a single check noticing (ADR-0044)
 - The three adoption situations (fresh / undocumented / documented) —
   simulated against sandbox copies, all three now handled
-- The three environments (worktree / no git / unusual config) — covered after
-  an edge-case pass found eight defects, two of which lost data (ADR-0018..0020)
+- The three environments (worktree / no git / unusual config) — the
+  worktree and odd-config cases have been covered since ADR-0018..0020. The
+  **no-git** case was claimed covered and was not: a third install report
+  found every Stop-hook protection silently off there, and the orphan guard
+  on the briefing dead twice over. Fixed and tested as of 2026-12-12
+  (ADR-0047, ADR-0050)
 - File states (BOM, pipes in titles, concurrency, unwritable targets) — covered
   after a third edge-case round found seven more, including a lost changelog
   entry under concurrent writes (ADR-0022..0024)

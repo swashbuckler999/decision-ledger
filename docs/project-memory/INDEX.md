@@ -56,6 +56,11 @@ What was chosen, and why.
 | [ADR-0043](decisions/ADR-0043-keep-outside-paths-out-of-the-activity-trail.md) | Keep outside paths out of the activity trail | accepted | 2026-11-26 |
 | [ADR-0044](decisions/ADR-0044-a-test-must-never-write-to-the-project-it-tests.md) | A test must never write to the project it tests | accepted | 2026-11-26 |
 | [ADR-0045](decisions/ADR-0045-installing-into-a-project-is-the-opt-in-and-sile.md) | Installing into a project is the opt-in, and silence is never the answer | accepted | 2026-11-26 |
+| [ADR-0046](decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md) | Two defaults tables drifted on the briefing path | accepted | 2026-12-05 |
+| [ADR-0047](decisions/ADR-0047-change-detection-stops-depending-on-git.md) | Change detection stops depending on git | accepted | 2026-12-12 |
+| [ADR-0048](decisions/ADR-0048-the-stop-gate-reports-what-each-store-received.md) | The Stop gate reports what each store received, not just whether anything did | accepted | 2026-12-12 |
+| [ADR-0049](decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md) | The activity trail is completed from the tree, not by matching Bash | accepted | 2026-12-12 |
+| [ADR-0050](decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md) | A session-start copy of the briefing, so the orphan guard works without git | accepted | 2026-12-12 |
 
 
 ## Rejections
@@ -73,6 +78,7 @@ Settled arguments. **Read these before proposing anything new.**
 | [REJ-0007](rejections/REJ-0007-publishing-the-owners-project-names.md) | Publishing the owner's project names | rejected | 2026-11-24 |
 | [REJ-0008](rejections/REJ-0008-mine-every-commit-that-states-a-reason.md) | Mine every commit that states a reason | rejected | 2026-11-24 |
 | [REJ-0009](rejections/REJ-0009-silence-when-a-project-has-not-opted-in.md) | Silence when a project has not opted in | rejected | 2026-11-26 |
+| [REJ-0010](rejections/REJ-0010-parsing-gitignore-in-the-tree-walk.md) | Parsing .gitignore in the tree walk | rejected | 2026-12-12 |
 
 
 ## Change requests

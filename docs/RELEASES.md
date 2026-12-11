@@ -43,6 +43,44 @@ Three ways, in increasing order of effort:
 
 ---
 
+## 0.1.2
+
+**The protections no longer depend on git.**
+
+In a project that is not a git repository, every Stop-hook protection was
+silently off: the unrecorded-work reminder, the missing-briefing warning, and
+the guard on the briefing file. Reported by a user running it on a research
+project, who also found that the guard was disabled twice over — it compares
+the briefing against its last commit, so in a project with no commits it found
+nothing, every time, without saying so.
+
+- **Change detection works without git.** Where git is absent the project is
+  walked and fingerprinted directly, bounded by 20,000 files and five seconds.
+  Git stays the fast path where it exists: it is the only one of the two that
+  can see a deleted file.
+  See [ADR-0047](project-memory/decisions/ADR-0047-change-detection-stops-depending-on-git.md).
+- **The plugin says when detection is degraded**, in one line at session
+  start, instead of going quiet. A protection that has silently switched
+  itself off is worse than none, because you believe it is guarding you.
+- **The guard on the briefing works with no history.** Session start keeps a
+  copy of the briefing, which is what the guard compares against when there is
+  no commit to use. Two messages that promised git could recover a dropped
+  line now say the truth for the project they are in.
+  See [ADR-0050](project-memory/decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md).
+- **The Stop gate reports what each store received** — `decisions 1,
+  rejections 0, change requests 0` — instead of only asking whether anything
+  at all was recorded. A project that keeps its decisions file well was
+  keeping the gate permanently satisfied while rejections and constraints went
+  unwritten.
+  See [ADR-0048](project-memory/decisions/ADR-0048-the-stop-gate-reports-what-each-store-received.md).
+- **The activity trail records files changed through the shell.** A heredoc or
+  a `sed -i` left no entry before, so in permission modes that favour the
+  shell the trail was near-empty. It is now filled in from what changed, not
+  from which tool changed it.
+  See [ADR-0049](project-memory/decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md).
+
+Nothing in your ledger changes, and nothing is migrated.
+
 ## 0.1.1
 
 **An installed plugin no longer looks broken.**

@@ -531,12 +531,13 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**317 checks**, dependency-free. Each one drives a hook with the JSON payload
+**399 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
 converted CRLF to LF, the worktree blindness that made it call a real repository
-unversioned, and the index that overwrote a hand-written file.
+unversioned, the index that overwrote a hand-written file, and the Stop-hook
+protections that were all silently off in a project without git.
 
 ```powershell
 python tests\simulate_session.py
@@ -577,27 +578,36 @@ built and thrown away.
 
 > **v0.1.1 — early, and specific about why.**
 >
-> **Covered:** 352 unit checks and a 23-check session replay. Read-only passes
+> **Covered:** 399 unit checks and a 24-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —
 > including `wrap-session` finding an unrecorded decision on its own, which is
 > the central claim working unprompted.
 >
-> **Not covered:** sustained use by anyone other than its author. Every one of
-> those four sessions found defects, and the rate has not reached zero. The
-> first found that no script the skills call was reachable outside the
-> development checkout; the fourth found two correct fixes colliding to
-> produce a false "nothing was recorded" message. Early ones were in the code,
-> later ones in the instructions, and the most recent in the join between
-> them.
+> **Not covered:** sustained use by anyone other than its author. Every
+> session and every install report so far has found defects, and the rate has
+> not reached zero. The first live session found that no script the skills
+> call was reachable outside the development checkout; the fourth found two
+> correct fixes colliding to produce a false "nothing was recorded" message.
+> The most recent report, from a project with no git repository, found every
+> Stop-hook protection silently off there — including the guard on the one
+> file in the ledger that can lose content, which turned out to be disabled
+> twice over.
+>
+> **If your project is not a git repository**, that case was claimed covered
+> and was not, until 0.1.2. It is now tested; it has not yet been used in
+> anger by anyone.
 >
 > **What that means for your data:** the defects that could have cost you
 > something — a changelog rewritten with the wrong line endings, a
 > hand-written index overwritten, an entry dropped under concurrent writes —
 > were found earlier and each has a named regression test. The ones found
-> most recently produce a wrong message rather than a wrong file. That is a
-> trend, not a guarantee.
+> most recently produce a wrong message, or a protection that does nothing,
+> rather than a wrong file. That is a trend, not a guarantee — and a
+> protection that quietly does nothing is the failure mode this project now
+> treats as the most serious, because you cannot tell it from a working
+> one.
 
 ---
 

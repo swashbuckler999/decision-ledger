@@ -73,6 +73,47 @@ def upgrade_note():
         return None
 
 
+NO_GIT = """\
+This project is not a git repository, so change detection for this session is
+file size and modification time alone, and nothing here has a previous version
+to go back to. Two consequences worth saying out loud:
+
+- A deleted file cannot be noticed at all. Git reports deletions; a walk of
+  the tree cannot see what is no longer in it.
+- {briefing} is the only file in the ledger that gets
+  rewritten in place. Everywhere else is append-only. Here, with no history,
+  content removed from it is gone -- so move anything that still matters into
+  a record or into {constraints} before rewriting it.
+"""
+
+PARTIAL = """\
+This project is not a git repository, and it is too large to scan fully, so
+only part of it is being watched for changes ({cap} files or {secs:.0f} seconds,
+whichever comes first). A change outside that part will not be noticed and the
+Stop hook will not remind you about it. Records must be written deliberately
+this session rather than relied on being prompted for.
+"""
+
+NONE_AT_ALL = """\
+Change detection is unavailable: there is no git here and the project could
+not be scanned. The Stop hook cannot tell you what changed this session or
+remind you about work that went unrecorded -- say so to the user in one line,
+and write records as you go rather than waiting to be prompted.
+"""
+
+
+def detection_note(source):
+    """One line about degraded detection, or None when it is fully working."""
+    if source == "git":
+        return None
+    if source == "walk":
+        return NO_GIT.format(briefing=L.DEFAULTS["briefing"],
+                             constraints=L.DEFAULTS["constraints"])
+    if source == "partial-walk":
+        return PARTIAL.format(cap=L.TREE_FILE_CAP, secs=L.TREE_SECONDS_CAP)
+    return NONE_AT_ALL
+
+
 def _notice_already_given(root):
     """Has this project already been told? Remembered outside the project.
 
@@ -312,9 +353,21 @@ def body():
     if note:
         parts += ["## Plugin update available", "", note, ""]
 
-    # Snapshot what is already dirty, so the Stop hook can tell this session's
-    # work from whatever was lying in the tree before it started.
-    L.write_session_baseline(L.project_dir(payload))
+    # Snapshot the tree, so the Stop hook can tell this session's work from
+    # whatever was lying there before it started -- and say so, once, when
+    # that snapshot is anything weaker than git. Silent degradation of a
+    # protection is the worst failure mode this plugin has: the user believes
+    # the ledger is guarding them. A reporter running it in a non-git project
+    # found three defects at once and said the single line below would have
+    # told them about all three on day one.
+    # A verbatim copy of the briefing too: the orphan guard compares against
+    # the last commit, which does not exist in a project without git, so this
+    # is the only thing it can hold the briefing against there (ADR-0050).
+    L.write_briefing_snapshot(L.project_dir(payload), payload)
+
+    note = detection_note(L.write_session_baseline(L.project_dir(payload), payload))
+    if note:
+        parts += ["", "## Change detection", "", note]
 
     L.emit_context("SessionStart", "\n".join(parts))
 

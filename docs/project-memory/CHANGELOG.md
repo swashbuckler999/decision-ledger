@@ -89,3 +89,13 @@ carries the reasoning.
 - 2026-11-26 A project-scope install now creates the ledger itself, and a project that has not opted in is told once instead of looking broken - see ADR-0045, REJ-0009
 - 2026-11-26 ADR-0042 corrected: the skills do appear mid-session in Claude Code 2.1.332; only the hook half of it holds. Always-on cost remeasured at ~927 tokens
 - 2026-12-05 **ADR-0046** Two defaults tables drifted on the briefing path - `docs/project-memory/decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md`
+- 2026-12-12 **ADR-0047** Change detection stops depending on git - `docs/project-memory/decisions/ADR-0047-change-detection-stops-depending-on-git.md`
+- 2026-12-12 **ADR-0048** The Stop gate reports what each store received - `docs/project-memory/decisions/ADR-0048-the-stop-gate-reports-what-each-store-received.md`
+- 2026-12-12 **ADR-0049** The activity trail is completed from the tree, not by matching Bash - `docs/project-memory/decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md`
+- 2026-12-12 **ADR-0050** A session-start copy of the briefing, so the orphan guard works without git - `docs/project-memory/decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md`
+- 2026-12-12 **REJ-0010** Parsing .gitignore in the tree walk - `docs/project-memory/rejections/REJ-0010-parsing-gitignore-in-the-tree-walk.md`
+- 2026-12-12 Change detection no longer depends on git: without it the project is walked and fingerprinted, and SessionStart says so in one line - see ADR-0047
+- 2026-12-12 The Stop gate now reports what each store received, so a session that records a decision and misses three rejections is no longer silent - see ADR-0048
+- 2026-12-12 The activity trail is completed from the tree at Stop, so a file written by a heredoc or sed is recorded - see ADR-0049
+- 2026-12-12 Fixed: the orphan guard on the briefing compared against git only, so in a project with no history it found nothing, silently; SessionStart now keeps a copy - see ADR-0050
+- 2026-12-12 Fixed: two messages promised that git could recover a dropped briefing line in projects that have no git - see ADR-0050
