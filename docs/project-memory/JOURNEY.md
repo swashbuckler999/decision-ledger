@@ -1406,3 +1406,18 @@ live), ADR-0064 (a briefing over the limit was quietly halved) and ADR-0065 (a
 reversed rejection stayed asserted) are the same failure at four altitudes.
 Nothing crashed. Nothing was logged. The system stated an untruth because no
 field existed in which the truth could be written.
+
+### A footnote to the same day: the badge nobody was guarding
+
+The README carried `checks-340_passing` while the suite ran 582. ADR-0054 had
+already made this a tested fact, after the count drifted by hand five times --
+but the check matched `**N checks**` and `N unit checks`, the two forms that
+appear in prose. The badge at the top of the page, which is the number anyone
+actually reads, matched neither pattern and had been wrong for months while
+the test reported the README correct.
+
+The same shape as everything else found this week: a protection that was real,
+that ran every time, that reported success, and that was not looking at the
+case most likely to be wrong. The fix is one more alternation in a regex. It
+was verified by breaking the badge on purpose and confirming the suite failed
+on that named check, because a guard nobody has seen fail is only a claim.

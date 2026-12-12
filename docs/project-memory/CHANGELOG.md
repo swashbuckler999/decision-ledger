@@ -146,3 +146,5 @@ carries the reasoning.
 - 2026-12-13 **ADR-0067** An index by subject, and the links read backwards - `docs/project-memory/decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md`
 - 2026-12-13 Added: INDEX.md gains "By subject" from tags that nothing had ever read, and "Cited by" from the relational fields reversed (ADR-0067)
 - 2026-12-13 ADR-0064 superseded by ADR-0066 after one day; ADR-0005's cap amended away, its hand-maintained decision intact
+- 2026-12-13 Fixed: the README's checks badge said 340 while the prose said 582. The guard written to stop exactly this drift (ADR-0054) matched only the prose forms, so the most-read statement of the number was the one nothing checked; it now matches the badge too
+- 2026-12-13 README: the reversal path, the subject index and the back-references were shipped in 0.2.0 but described nowhere in it. Current status now covers the reversal defect alongside the other two

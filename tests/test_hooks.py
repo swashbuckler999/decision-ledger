@@ -3777,9 +3777,12 @@ def test_the_readme_states_the_real_check_count():
     print("The stated check count")
     total = len(PASSED) + len(FAILED) + 1  # +1: this check
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    stated = sorted(set(int(n) for n in re.findall(r"\*\*(\d+) checks\*\*", readme)
-                        ) | set(int(n) for n in
-                                re.findall(r"(\d+) unit checks", readme)))
+    # The badge is the most-read statement of the count and the one the first
+    # version of this check did not look at: it said 340 for months while the
+    # prose said 582. Every form of the number counts.
+    stated = sorted(set(int(n) for n in re.findall(r"\*\*(\d+) checks\*\*", readme))
+                    | set(int(n) for n in re.findall(r"(\d+) unit checks", readme))
+                    | set(int(n) for n in re.findall(r"checks-(\d+)_passing", readme)))
     # Exactly one check, because `total` counts this one: two would make the
     # arithmetic wrong by one, which is how the first draft of this failed.
     check(f"every statement of the check count in the README says {total}",

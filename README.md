@@ -11,7 +11,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude_Code-2.1+-d97757?style=for-the-badge&labelColor=1c1917)](https://claude.com/claude-code)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&labelColor=1c1917&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-16a34a?style=for-the-badge&labelColor=1c1917)](#requirements)
-[![Checks](https://img.shields.io/badge/checks-340_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
+[![Checks](https://img.shields.io/badge/checks-582_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
 [![Corpus](https://img.shields.io/badge/designed_against-82_real_projects-6e5494?style=for-the-badge&labelColor=1c1917)](docs/corpus-survey.md)
 [![License](https://img.shields.io/badge/license-MIT-57534e?style=for-the-badge&labelColor=1c1917)](LICENSE)
 
@@ -45,7 +45,7 @@ This plugin writes that layer into the repo, next to the code, in a form both
 people and agents read:
 
 <table>
-<tr><td width="30%"><b>📌 &nbsp;It captures</b></td><td>Decisions, rejections, change requests, and mid-flight pivots — each with the reasoning, the <b>cost accepted</b>, and the <b>trigger that would reverse it</b></td></tr>
+<tr><td width="30%"><b>📌 &nbsp;It captures</b></td><td>Decisions, rejections, change requests, and mid-flight pivots — each with the reasoning, the <b>cost accepted</b>, and the <b>trigger that would reverse it</b> — and when that trigger fires, the reversal is written onto both records</td></tr>
 <tr><td><b>⚙️ &nbsp;It enforces</b></td><td>Five hooks that notice unrecorded changes, rescue reasoning before compaction discards it, and brief every new session — so capture does not depend on anyone remembering</td></tr>
 <tr><td><b>🧊 &nbsp;It delivers</b></td><td>A genuine cold start: a new teammate, or a Claude account that has never seen this project, reads one directory and is current</td></tr>
 <tr><td><b>🤝 &nbsp;It adapts</b></td><td>Projects that already keep a <code>CHANGELOG</code>, <code>STATUS</code> or <code>docs/adr/</code> are <b>adopted</b>, never duplicated or reformatted. Projects with months of commits and no notes are <b>reconstructed</b> from history</td></tr>
@@ -282,7 +282,7 @@ no re-evaluation trigger can never be revisited honestly, only overturned.
 docs/project-memory/
 │
 ├── 00-PROJECT-STATE.md   ← the entry point · the only mutable file · rewritten*
-├── INDEX.md                generated map of every record
+├── INDEX.md                generated — contents, subject index, back-references
 ├── CHANGELOG.md            dated, append-only
 ├── JOURNEY.md              the narrative — including what was thrown away
 ├── CONSTRAINTS.md          environment and access rules, append-only
@@ -307,7 +307,9 @@ a file.
 > `00-PROJECT-STATE.md` is the only file that gets rewritten, and **nothing is
 > allowed to exist solely inside it.** Everything else is append-only and never
 > deleted — a superseded decision keeps its file and gains a pointer to the one
-> that replaced it.
+> that replaced it. A rejection the project later adopts is not edited
+> either: it gains a status and a pointer to the decision that overturned
+> it, and the original argument stays exactly as it was written.
 >
 > That rule is checked, not trusted. `check_state.py` reports any line dropped
 > from the state file that exists nowhere else in the ledger, and the Stop hook
@@ -632,7 +634,7 @@ built and thrown away.
 | | File | What it gives you |
 |---|---|---|
 | 1 | **[00-PROJECT-STATE.md](docs/project-memory/00-PROJECT-STATE.md)** | Where this project stands right now |
-| 2 | **[INDEX.md](docs/project-memory/INDEX.md)** | The map of every decision, rejection and change request |
+| 2 | **[INDEX.md](docs/project-memory/INDEX.md)** | Contents, an index by subject, and what already cites each record |
 | 3 | **[JOURNEY.md](docs/project-memory/JOURNEY.md)** | The narrative — every route abandoned, and why |
 | 4 | **[INSTALL.md](docs/INSTALL.md)** | Getting it into your own project |
 
@@ -655,7 +657,7 @@ built and thrown away.
 > A report from a project with no git repository found every Stop-hook
 > protection silently off there — including the guard on the one file in the
 > ledger that can lose content, which turned out to be disabled twice over.
-> The two found most recently are below.
+> The ones found most recently are below.
 >
 > **If your project is not a git repository**, that case was claimed covered
 > and was not, until 0.1.2. It is now tested; it has not yet been used in
@@ -682,12 +684,25 @@ built and thrown away.
 > the same session. Every discovered file now ends in one of three states,
 > and an adoption that cannot classify a file asks rather than finishing.
 >
+> **A third, found by asking what happens when a project changes its
+> mind.** Rejections were injected into every session under *do not
+> re-propose these* with no status filter, and nothing in the record format
+> could say one had been overturned. The first session after a reversal
+> would be told not to propose the thing the project had just adopted — and
+> handed a record id to cite for it. A reversal is now two linked
+> statements: the decision declares what it reverses, the rejection carries
+> the status and the pointer back, and the Stop hook reports a reversal with
+> only one half written. Found in the same pass: the briefing was being cut
+> at 160 lines without telling anyone, while the advice elsewhere said 150.
+> Both numbers are gone — a briefing is a compaction, so its length is not
+> the thing worth policing.
+>
 > **What that means for your data:** the defects that could have cost you
 > something — a changelog rewritten with the wrong line endings, a
 > hand-written index overwritten, an entry dropped under concurrent writes —
 > were found earlier and each has a named regression test. The ones found
 > most recently produce a wrong message, or a protection that does nothing,
-> rather than a wrong file. That is a trend, not a guarantee. The two most
+> rather than a wrong file. That is a trend, not a guarantee. The most
 > recent are a sharper version of the same thing: not a wrong write, but an
 > outcome nobody chose, reached because nothing in the code could express the
 > alternative. A protection that quietly does nothing, and a default nobody
