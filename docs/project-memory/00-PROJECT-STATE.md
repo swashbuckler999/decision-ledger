@@ -27,8 +27,10 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 424 unit checks (`tests/test_hooks.py`) plus a 24-check
-  twelve-turn session replay (`tests/simulate_session.py`), no model needed.
+- Tests — 424 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+  session replay (`tests/simulate_session.py`), no model needed, and
+  `tests/check_manifest_warnings.py`, the manifest gate, which needs the
+  `claude` CLI (ADR-0056).
   One of them is a footprint guard: the suite fails if it writes anything
   into this project's own ledger, which it had been doing for two days
   without a single check noticing (ADR-0044)
@@ -142,13 +144,14 @@ the user's own words.
   leave the concurrency test alone. See ADR-0044 Diversions.
 - The footprint guard now names the writer when one is still active, and a
   write that stops still fails (ADR-0044 Diversions). Settled.
-- **Open, needs a call:** this repository is a project and a plugin sharing one
-  root, so ADR-0054's `CLAUDE.md` trips the directory's warning that a root
-  `CLAUDE.md` is not loaded as plugin context. It is the only warning left, and
-  it is what makes `claude plugin validate --strict` fail. Keep the note and
-  stop using bare `--strict` here (pinning the accepted warning instead), or
-  move this repo's own note somewhere the validator does not object and accept
-  that the plugin's own repository no longer practises ADR-0054.
+- **Settled.** This repository is a project and a plugin sharing one root, so
+  ADR-0054's `CLAUDE.md` trips the warning that a root `CLAUDE.md` is not
+  loaded as plugin context. The note stays and the warning is pinned:
+  `python tests/check_manifest_warnings.py` is the gate now, not bare
+  `--strict`, which is expected to fail here. It also checks what `--strict`
+  never did -- that the plugin directory would not refuse a submission
+  (`--profile directory` exits 0, so this warning was never a publication
+  blocker). ADR-0056; ADR-0001's old rule is superseded in its Diversions.
 - What other environment has this never run in? The last pass found every bug
   by asking that rather than by reading code. macOS and Linux are still
   untested, `python` vs `python3` included.

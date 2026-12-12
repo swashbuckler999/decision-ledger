@@ -117,3 +117,5 @@ carries the reasoning.
 - 2026-12-12 Changed: the footprint guard now detects a live external writer and names it, instead of reporting a change and leaving the reader to guess - a write that stops still fails (ADR-0044 Diversions)
 - 2026-12-12 **ADR-0055** Declare an empty network host list - `docs/project-memory/decisions/ADR-0055-declare-an-empty-network-host-list.md`
 - 2026-12-12 Added: an empty network.hosts declaration in the manifest, clearing a new validate check, pinned by a test (ADR-0055)
+- 2026-12-12 **ADR-0056** Pin the accepted validator warning instead of dropping strict; `tests/check_manifest_warnings.py` becomes the manifest gate - `docs/project-memory/decisions/ADR-0056-pin-the-accepted-validator-warning-instead-of-dr.md`
+- 2026-12-12 The README's replay count had drifted to 23 against a real 24; the replay now pins its own stated count, as the unit suite does - sixth instance, see ADR-0051 Diversions

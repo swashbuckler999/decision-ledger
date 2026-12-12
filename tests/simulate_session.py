@@ -25,6 +25,7 @@ live session -- see ADR-0026.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -240,6 +241,19 @@ def main():
         r = hook("stop_gate.py", {"hook_event_name": "Stop"}, d)
         check("the missing cold-start entry point is reported",
               "no briefing file" in r["context"], r["context"][:200] or "(silent)")
+
+        # Last, and it counts itself. The README has now stated a wrong
+        # check count six times; the unit suite pins its own number and this
+        # one was drifting in a phrasing that pin does not match.
+        # REPO, not PLUGIN_ROOT: --plugin-root can point at an
+        # installed copy, and the count being checked is this one's.
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        total = len(PASSED) + len(FAILED) + 1  # +1: this check
+        stated = sorted(set(int(n) for n in
+                            re.findall(r"\*\*(\d+) more checks", readme)))
+        check(f"the README says this replay runs {total} checks",
+              stated == [total],
+              f"README says {stated or 'nothing'}, the replay runs {total}")
 
         print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
         for name in FAILED:

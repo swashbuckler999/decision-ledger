@@ -58,6 +58,20 @@ manifests. Verified passing at the time of writing.
 
 ## Diversions & Pivots
 
+**2026-12-12 -- the gate in the Conclusion is superseded.** This record's rule
+was `claude plugin validate --strict .` must pass before any commit touching
+the manifests. That is no longer the gate, and bare `--strict` is now *expected
+to fail* in this repository: ADR-0054 put the continuity note at the repository
+root, which is also the plugin root, and the validator warns about a root
+`CLAUDE.md` for reasons that apply to plugin consumers rather than to this
+repository's contributors.
+
+The gate is now `python tests/check_manifest_warnings.py`, which must exit 0.
+It is narrower, not weaker -- it pins the accepted warning set, fails on any
+new warning, and additionally asserts no errors and that the plugin directory
+would not refuse a submission, neither of which `--strict` checked. See
+ADR-0056. The rule above is left as written rather than edited, so anyone
+reading this record alone should read that one too.
 ## User's own words
 > once fully develop, we will make it reusable by publishing in Skill Directory
 > and make proper documentation and changes so that any other AL Coding agent

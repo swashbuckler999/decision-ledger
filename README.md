@@ -565,11 +565,23 @@ protections that were all silently off in a project without git.
 python tests\simulate_session.py
 ```
 
-**23 more checks, across twelve turns of a replayed session** — a cold start, a
+**25 more checks, across twelve turns of a replayed session** — a cold start, a
 decision-shaped prompt, an edit, an ending with nothing recorded, the record
 being written, compaction, a resume, a line dropped from the briefing. Needs no
 model and no API key, and takes `--plugin-root` to run against an installed
 copy instead of the source tree.
+
+```powershell
+python tests\check_manifest_warnings.py
+```
+
+**The manifest gate**, run before any commit that touches the manifests. It
+asserts there are no validation errors, that every warning is one this
+repository has already accepted and recorded a reason for, and that a
+submission to the plugin directory would not be refused. A *new* warning fails
+it; so does an accepted warning that has quietly disappeared. Unlike the two
+suites above it needs the `claude` CLI, and where the CLI is missing it says so
+and exits non-zero rather than passing quietly.
 
 > [!NOTE]
 > The sequence is the point. The hooks form a state machine — what the Stop

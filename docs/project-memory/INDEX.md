@@ -66,6 +66,7 @@ What was chosen, and why.
 | [ADR-0053](decisions/ADR-0053-the-docs-kept-prescribing-what-adr-0036-automated.md) | The docs kept prescribing what ADR-0036 automated | accepted | 2026-12-12 |
 | [ADR-0054](decisions/ADR-0054-warn-the-next-account-in-a-file-the-plugin-does-.md) | Warn the next account in a file the plugin does not need | accepted | 2026-12-12 |
 | [ADR-0055](decisions/ADR-0055-declare-an-empty-network-host-list.md) | Declare an empty network host list | accepted | 2026-12-12 |
+| [ADR-0056](decisions/ADR-0056-pin-the-accepted-validator-warning-instead-of-dr.md) | Pin the accepted validator warning instead of dropping strict | accepted | 2026-12-12 |
 
 
 ## Rejections

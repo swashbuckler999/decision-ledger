@@ -118,6 +118,19 @@ test on the single pair that just failed.
 
 ## Diversions & Pivots
 
+**2026-12-12 -- a sixth instance, in a phrasing the pin does not match.** The
+test added here counts `**N checks**` and `N unit checks`. The README also said
+`**23 more checks, across twelve turns of a replayed session**`, and the replay
+had been running 24 for some time. The pin could not see it, so the count drift
+this record set out to end simply continued in the sentence next door.
+
+`tests/simulate_session.py` now makes the same self-counting assertion about
+its own stated number, last and counting itself. Both counts are now pinned by
+the suite that owns them rather than by a reader noticing.
+
+The lesson is narrower than "pin the count": a pin that matches on wording
+protects the wording it was written against. The next number stated in prose
+and not asserted anywhere will drift too.
 <!-- Append-only. Empty at creation. Never edit entries above this line. -->
 
 **2026-12-12 - the tag was moved after all.**
