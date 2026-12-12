@@ -119,3 +119,13 @@ carries the reasoning.
 - 2026-12-12 Added: an empty network.hosts declaration in the manifest, clearing a new validate check, pinned by a test (ADR-0055)
 - 2026-12-12 **ADR-0056** Pin the accepted validator warning instead of dropping strict; `tests/check_manifest_warnings.py` becomes the manifest gate - `docs/project-memory/decisions/ADR-0056-pin-the-accepted-validator-warning-instead-of-dr.md`
 - 2026-12-12 The README's replay count had drifted to 23 against a real 24; the replay now pins its own stated count, as the unit suite does - sixth instance, see ADR-0051 Diversions
+- 2026-12-12 **ADR-0057** Take the project over, do not decline to start - `docs/project-memory/decisions/ADR-0057-take-the-project-over-do-not-decline-to-start.md`
+- 2026-12-12 **ADR-0058** Key the once-only marker by version, and clear it on upgrade - `docs/project-memory/decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md`
+- 2026-12-12 **ADR-0059** Tell a scaffold from a history by age and size - `docs/project-memory/decisions/ADR-0059-tell-a-scaffold-from-a-history-by-age-and-size.md`
+- 2026-12-12 **ADR-0060** Ask GitHub what has been published, every four hours - `docs/project-memory/decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md`
+- 2026-12-12 **ADR-0061** Every file ends the adoption in exactly one of three states - `docs/project-memory/decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md`
+- 2026-12-12 **ADR-0062** The Stop gate speaks where the ledger is missing - `docs/project-memory/decisions/ADR-0062-the-stop-gate-speaks-where-the-ledger-is-missing.md`
+- 2026-12-12 **ADR-0063** A mid-session install cannot be noticed from inside a hook - `docs/project-memory/decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md`
+- 2026-12-12 **REJ-0011** Create the ledger beside established notes before the handover is approved - `docs/project-memory/rejections/REJ-0011-create-the-ledger-beside-established-notes-befor.md`
+- 2026-12-12 ADR-0045 superseded by ADR-0057; ADR-0055 superseded by ADR-0060; ADR-0009 amended by ADR-0061; REJ-0009's scope settled
+- 2026-12-12 v0.2.0 released - the plugin starts by itself, after an audit found it never had - `docs/RELEASES.md`

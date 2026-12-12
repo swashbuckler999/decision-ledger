@@ -1142,3 +1142,98 @@ the layer you can see tells you nothing about the one underneath. The only
 reason the second failure was caught is that the test asserted the warning
 *text*. A test that had checked `exits 0` would have passed, and this round
 would have shipped a guard that looked fixed.
+
+---
+
+## 2026-12-12 (later) — the feature that had never once run
+
+The day's first audit was about one project: the plugin enabled on 10
+December, silent until 10:57 the next morning, then silent for two more days
+while eight decisions were written by hand. Investigating it produced a
+larger finding, and the larger finding is the reason this entry exists.
+
+Across six projects on this machine with the plugin enabled at project scope,
+automatic creation had fired **zero times**. Not rarely — never. The evidence
+was a single string: the stub briefing the plugin writes when it creates a
+ledger itself says "Created automatically when decision-ledger was switched on
+for this project", and no ledger on the machine contained it. Four of those
+projects got a ledger within minutes of the install, in the same session,
+because a person was there running the setup by hand. That is why it looked
+like it worked. It was not the hook working. It was somebody doing the hook's
+job while standing next to it.
+
+**Why it could not have worked.** `keeps_own_notes()` triggers on changelog,
+status, journey, decisions, rejections and constraints filenames. The owner's
+standing rules require four of those at the start of every project, before any
+plugin is installed. The auto-create branch required that list to come back
+empty. So the precondition was unsatisfiable by construction, for the one
+person using it — and more generally for the only population that installs a
+decision ledger at all. In the project that exposed it, the gap between those
+files being written and the plugin being installed was 69 minutes.
+
+**The reading that caused it.** "Do not duplicate" had been implemented as
+"do not create". The owner corrected that directly:
+
+> "When I said do not duplicate — I didn't mean what you understood. I meant
+> that there is no point create a duplicate - instead adopt, backfill, and
+> keep maintaining under our skill instead of the old maintainer - and say it
+> out-loud to the user about what we are going to do. ... But the initial
+> maintainer will be a duplicate copy only, right till the skill pick it up."
+
+The rule counts **maintainers, not files**. A frozen file is a snapshot and
+harmless; a live one beside the ledger is a rival. Read that way, abstaining
+does not avoid two maintainers — it avoids having one. The old files go on
+being written by hand, the ledger never starts, and the longer it lasts the
+more expensive the handover gets. Here it lasted two days.
+
+**A compliment that had to be refused.** An earlier note praised the plugin
+for declining to create `docs/project-memory/` beside the existing notes —
+"that refusal is what kept your files intact". It was too generous and partly
+wrong. The refusal was not a judgement about valuable history; it was a
+filename match against a scaffold written 69 minutes earlier by the same
+agent. The detection misfired, and happened to misfire harmlessly. Nothing
+was protected that needed protecting.
+
+**Routes considered and not taken.** The first instinct was to improve the
+detection and leave the branch structure alone. That fixes this owner's case
+and leaves the defect intact: with perfect detection, a genuinely old project
+still falls through to "speak once, then mute forever", which is where the two
+days of silence came from. Detection is the trigger (ADR-0059); the structure
+is the fix (ADR-0057). Creating the ledger unconditionally in every opted-in
+project was also considered and rejected — it pre-empts a mapping the user has
+not approved and manufactures the duplicate directory the design exists to
+avoid (REJ-0011).
+
+**A second defect, found while fixing the first.** `ledger-adopt` reports a
+successful adoption while leaving a file in no defined state. `.ledger.json`
+could say *adopted*, but had no way to say *absorbed and retired* or
+*deliberately left alone*, so a file that fell through stayed live beside the
+ledger by default and the skill called that finished. In the project that
+found it, a 6.8 KB `STATUS.md` was correctly refused as the briefing — and
+"cannot be the briefing" was carried through as "stays exactly as it is". For
+a day the briefing and the status file were both maintained by hand in the
+same session. Three states now, and an adoption that cannot classify a file
+asks rather than finishing (ADR-0061).
+
+A correction that matters for anyone auditing this next, in the reporter's
+words: *"no ledger script ever wrote to the file in question. The scripts
+behaved correctly throughout. The defect is in what
+skills/ledger-adopt/SKILL.md tells an agent to do and in what the config can
+express."* Looking for a bad write in the Python finds nothing.
+
+**The promise that was spent.** The README said "No network access. Nothing
+leaves the machine", and ADR-0055 had declared an empty host list eight hours
+earlier the same day. ADR-0060 reverses it for one endpoint. The argument that
+won: the projects that most need a fix are the ones sitting silent, and the
+only way a fix reaches them is if somebody finds out it exists. A plugin whose
+failure mode is going quiet cannot also be quiet about its own repairs. It was
+sequenced last for a reason that is worth keeping — an update checker on a
+plugin that never activates would have announced new versions of something
+that still did nothing.
+
+**The pattern across both defects, and it is the same one.** Neither was a
+crash. Both were outcomes nobody chose, reached because nothing in the code
+could express the alternative: a file with no state stayed live, and a project
+with notes got silence. Every step was the coded behaviour. That is now the
+failure mode this project treats as most serious — not a wrong write, but a
+default that nobody decided on.

@@ -3,9 +3,9 @@ id: ADR-0045
 type: decision
 title: Installing into a project is the opt-in, and silence is never the answer
 date: 2026-11-26
-status: accepted
+status: superseded
 supersedes: []
-superseded_by: null
+superseded_by: ADR-0057
 related: [REJ-0009, ADR-0025, ADR-0041, ADR-0042, REJ-0006, ADR-0008]
 tags: [install, hooks, ux]
 ---
@@ -149,3 +149,16 @@ file remains an open question of its own.
 > Everyone will think it is working after installation, but effectively it
 > needs another command to start. It is better to auto-start after install,
 > isn't it? User will think this plugin doesn't work after installtion."
+
+---
+
+## Superseded by ADR-0057 (2026-12-12)
+
+Not the gate, and not the scope signal -- both stand. What is superseded is
+the exception: *"Auto-creation never runs in a project that already keeps
+notes."* An audit found that branch had never once fired on this machine, and
+cannot for this owner, whose standing rules create four of the six detected
+filenames before any plugin is installed. The opted-in-with-notes case also
+fell through to the account-wide path and was muted after one notice. ADR-0057
+gives it its own path, decides the case by age rather than by filename
+(ADR-0059), and replaces the refusal with a handover.

@@ -558,6 +558,12 @@ def test_scanner_detects_real_shapes():
         check("warns about the unadopted status file",
               any("STATUS.md" in r for r in review))
         check("copies the entry format", "changelog_entry" in cfg)
+        # ADR-0061: not adopted is not the same as left alone.
+        check("the status file is frozen, not merely unmentioned",
+              any(r.endswith("STATUS.md") or r == "STATUS.md"
+                  for r in cfg.get("frozen", [])), str(cfg.get("frozen")))
+        check("and the review says it is kept as written, with no banner",
+              any("FROZEN" in r and "banner" in r for r in review))
     finally:
         shutil.rmtree(d2, ignore_errors=True)
 
@@ -2195,15 +2201,41 @@ def test_non_ascii_survives_the_scripts():
 
 
 def test_version_check_reports_and_never_phones_home():
-    """The upgrade check reads directories only. The plugin promises nothing
-    leaves the machine, and a weekly version ping would make that conditional."""
+    """The local check still reads directories only.
+
+    It is no longer the only answer -- `update_check.py` asks GitHub what has
+    been published (ADR-0060) -- but the two questions stay in separate
+    files, and this one is still answerable without asking anybody. Every
+    other script in the plugin is held to the original promise, so a network
+    call can only ever appear in the one file that declares it.
+    """
     print("\nVersion check")
     sys.path.insert(0, str(SCRIPTS))
     import check_version
 
+    # Word-ish boundaries on purpose: this plugin has a `change_requests`
+    # key in every other file, and a substring test for "requests" reported
+    # six scripts as phoning home.
+    banned = {
+        "urllib": r"\burllib\b",
+        "requests": r"(?:\bimport\s+requests\b|\brequests\.(?:get|post)\b)",
+        "http.client": r"\bhttp\.client\b",
+        "socket": r"\bimport\s+socket\b|\bsocket\.socket\b",
+        "curl": r"\bcurl\b",
+    }
     src = (ROOT / "scripts" / "check_version.py").read_text(encoding="utf-8")
-    for banned in ("urllib", "requests", "http.client", "socket", "curl"):
-        check(f"makes no use of {banned}", banned not in src)
+    for name, pattern in banned.items():
+        check(f"makes no use of {name}", not re.search(pattern, src))
+
+    for script in sorted(SCRIPTS.glob("*.py")):
+        if script.name == "update_check.py":
+            continue
+        body = "\n".join(
+            ln for ln in script.read_text(encoding="utf-8").splitlines()
+            if "update_check" not in ln)
+        used = [n for n, p in banned.items() if re.search(p, body)]
+        check(f"{script.name} reaches the network through nothing of its own",
+              not used, f"uses {used}")
 
     # Read the manifest rather than pinning a literal: a hard-coded "0.1.1"
     # here failed the suite on the next version bump, which is a test breaking
@@ -2382,32 +2414,213 @@ def test_a_project_scope_enable_creates_the_ledger():
         shutil.rmtree(d, ignore_errors=True)
 
 
-def test_a_project_with_its_own_notes_is_never_given_a_second_set():
-    """The one thing auto-creation must not do.
+def _age_file(path, days):
+    """Backdate a file, so detection sees history rather than scaffolding."""
+    when = time.time() - days * 86400
+    os.utime(path, (when, when))
 
-    `docs/project-memory/` created beside a project's own `docs/adr/` is the
-    duplication `ledger-adopt` exists to prevent, and REJ-0006 settled that
-    existing documents are pointed at, not migrated. So the scope signal is
-    not enough on its own: a project that already keeps notes gets named the
-    adopt skill and nothing is written, even when it is the one that asked.
+
+def test_a_project_with_its_own_notes_is_offered_a_handover():
+    """The case that silenced the plugin for two days.
+
+    A project-scope enable plus any file called CHANGELOG.md used to fall
+    through to the account-wide path: one notice, then muted for good. The
+    two are not the same situation -- one user never asked for this
+    repository to be covered, the other wrote the plugin into this
+    repository's own settings.
+
+    What replaces it is a handover, not a mapping named in passing: say what
+    will be taken over, offer to do it now, and keep offering until a ledger
+    exists. Nothing of the project's is written either way (REJ-0006,
+    ADR-0008).
     """
-    print("\nA project that already keeps notes")
+    print("\nA project that already keeps notes is offered a handover")
     for note in ("CHANGELOG.md", "DECISIONS.md", "docs/STATUS.md"):
         d = make_repo(with_ledger=False)
+        data = Path(tempfile.mkdtemp(prefix="ledger-pdata-"))
         try:
             _enable_for_project(d)
             target = d / note
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("# Notes\n\n- 2026-01-01 a thing\n", encoding="utf-8")
-            ctx, msg, _p = _session_start_in(d)
-            check(f"{note}: no parallel ledger is created",
+            target.write_text("# Notes\n\n- 2026-01-01 a thing\n",
+                              encoding="utf-8")
+            _age_file(target, 400)
+            ctx, msg, _p = _session_start_in(d, {"CLAUDE_PLUGIN_DATA": str(data)})
+            check(f"{note}: nothing is created beside years of notes",
                   not (d / "docs" / "project-memory").exists())
-            check(f"{note}: ledger-adopt is named instead",
-                  "ledger-adopt" in ctx and "ledger-adopt" in msg, msg)
+            check(f"{note}: the user is told, not just the model", bool(msg), msg)
+            check(f"{note}: the handover is offered, in the user's message",
+                  "take it over" in msg, msg[:160])
+            check(f"{note}: and says the originals are frozen, not rewritten",
+                  "frozen" in msg and "nothing is moved, rewritten or deleted"
+                  in msg.lower(), msg[:400])
+            check(f"{note}: the agent is told to run the adoption now",
+                  "ledger-adopt" in ctx and "in this session" in ctx, ctx[:400])
             check(f"{note}: the file it found is quoted back",
-                  Path(note).name in ctx, ctx[-200:])
+                  Path(note).name in ctx and Path(note).name in msg, msg[:200])
+            check(f"{note}: the original is untouched",
+                  target.read_text(encoding="utf-8").startswith("# Notes"))
+
+            second = _session_start_in(d, {"CLAUDE_PLUGIN_DATA": str(data)})[1]
+            check(f"{note}: the next session says it again, until a ledger "
+                  "exists", "take it over" in second, repr(second[:80]))
+            check(f"{note}: but the restart note is said only once",
+                  "mid-session install" not in second, second[:200])
         finally:
             shutil.rmtree(d, ignore_errors=True)
+            shutil.rmtree(data, ignore_errors=True)
+
+
+def test_notes_written_minutes_ago_are_scaffolding_not_history():
+    """Detection by filename alone could not tell these apart.
+
+    A `STATUS.md` written sixty seconds ago by a scaffolding pass and eight
+    months of maintained notes are the same string, and the whole
+    auto-create branch was gated on that string being absent. For a user
+    whose standing rules create those files at the start of every project,
+    before any plugin is installed, the branch was unreachable by
+    construction (D1).
+    """
+    print("\nFresh scaffolding is not somebody's history")
+    sys.path.insert(0, str(SCRIPTS))
+    import _ledger as L
+
+    d = make_repo(with_ledger=False)
+    try:
+        _enable_for_project(d)
+        (d / "CHANGELOG.md").write_text("# Changelog\n\n- today\n",
+                                        encoding="utf-8")
+        notes = L.own_notes(d)
+        check("the scaffold is found", notes["names"] == ["CHANGELOG.md"],
+              str(notes["names"]))
+        check("and is not called history", notes["established"] is False,
+              notes["why"])
+
+        ctx, msg, _p = _session_start_in(d)
+        check("the ledger is created anyway, so the hooks are live",
+              (d / "docs" / "project-memory" / "decisions").is_dir())
+        check("the user is still offered the handover", "take it over" in msg,
+              msg[:160])
+        check("and told their own file was not touched",
+              "have not been touched" in msg, msg[:400])
+        check("the agent is told it is scaffolding, not history",
+              "scaffolding" in ctx, ctx[:400])
+        check("the project's own file is untouched",
+              (d / "CHANGELOG.md").read_text(encoding="utf-8")
+              == "# Changelog\n\n- today\n")
+
+        _age_file(d / "CHANGELOG.md", 400)
+        check("the same file, backdated, reads as history",
+              L.own_notes(d)["established"] is True)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    d = make_repo(with_ledger=False)
+    try:
+        big = d / "CHANGELOG.md"
+        big.write_text("# Changelog\n\n" + ("- a thing\n" * 4000),
+                       encoding="utf-8")
+        check("a large file is history whatever its mtime says",
+              L.own_notes(d)["established"] is True, L.own_notes(d)["why"])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    d = make_repo(with_ledger=False)
+    try:
+        (d / "STATUS.md").write_text("# Status\n", encoding="utf-8")
+        (d / "x.txt").write_text("x", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=d, check=True)
+        subprocess.run(["git", "commit", "-qm", "first", "--date",
+                        "2024-01-01T00:00:00"], cwd=d, check=True,
+                       env={**os.environ,
+                            "GIT_COMMITTER_DATE": "2024-01-01T00:00:00"})
+        check("an old first commit makes fresh notes history too",
+              L.own_notes(d)["established"] is True, L.own_notes(d)["why"])
+        check("and the repository's age is what is reported",
+              "repository" in L.own_notes(d)["why"], L.own_notes(d)["why"])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_stop_gate_speaks_when_an_opted_in_project_has_no_ledger():
+    """Every protection was conditional on the thing that had failed.
+
+    `if not ledger_exists: return` at the top of the Stop hook meant a
+    failure to create a ledger switched off every check in the plugin at
+    once, including the one whose whole job is to notice work finishing with
+    nothing recorded (D5).
+    """
+    print("\nThe Stop gate in an opted-in project with no ledger")
+    d = make_repo(with_ledger=False)
+    data = Path(tempfile.mkdtemp(prefix="ledger-pdata-"))
+    try:
+        (d / "app.py").write_text("print(1)\n", encoding="utf-8")
+        payload = {"cwd": str(d), "hook_event_name": "Stop",
+                   "session_id": "s-1"}
+        env = {"CLAUDE_PLUGIN_DATA": str(data)}
+
+        out, _err, rc = run_hook("stop_gate.py", payload, env)
+        check("account-wide only: the gate stays quiet", rc == 0 and not out,
+              out[:120])
+
+        _enable_for_project(d)
+        out, _err, rc = run_hook("stop_gate.py", payload, env)
+        ctx = context_of(out)
+        check("the project asked: the gate speaks", bool(ctx), out[:120])
+        check("it says nothing was recorded",
+              "nothing" in ctx and "recorded" in ctx, ctx[:160])
+        check("and offers to set it up now", "offer to set it up" in ctx,
+              ctx[:200])
+
+        again = context_of(run_hook("stop_gate.py", payload, env)[0])
+        check("once a session, not once a turn", not again, again[:80])
+        later = context_of(run_hook(
+            "stop_gate.py", dict(payload, session_id="s-2"), env)[0])
+        check("but again in the next session", bool(later), later[:80])
+
+        check("and it still writes nothing into the project",
+              not (d / "docs").exists(), str(list(d.iterdir())))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(data, ignore_errors=True)
+
+
+def test_the_once_only_marker_is_cleared_by_an_upgrade():
+    """A mute that outlives the version that set it suppresses its own fix.
+
+    The marker was keyed by a hash of the project path and nothing else, so
+    every project silenced by 0.1.1 stayed silent under 0.1.2 -- and any
+    future release improving what the notice says could never reach the
+    projects it was written for (D6).
+    """
+    print("\nThe once-only marker is keyed by version")
+    d = make_repo(with_ledger=False)
+    data = Path(tempfile.mkdtemp(prefix="ledger-pdata-"))
+    try:
+        env = {"CLAUDE_PLUGIN_DATA": str(data)}
+        check("it speaks the first time", bool(_session_start_in(d, env)[1]))
+        check("and not the second", not _session_start_in(d, env)[1])
+
+        markers = list((data / "told-about-optin").iterdir())
+        check("the marker records a version", len(markers) == 1
+              and markers[0].read_text(encoding="utf-8").strip().splitlines()[0]
+              == json.loads((ROOT / ".claude-plugin" / "plugin.json")
+                            .read_text(encoding="utf-8"))["version"],
+              markers[0].read_text(encoding="utf-8")[:60] if markers else "none")
+
+        markers[0].write_text("0.0.1\nwhenever\n", encoding="utf-8")
+        check("a marker from another version does not silence this one",
+              bool(_session_start_in(d, env)[1]))
+        check("and the new version is recorded, so it stays once-only",
+              not _session_start_in(d, env)[1])
+
+        markers[0].write_text("2026-12-11 10:57:42 +0530\n", encoding="utf-8")
+        check("a marker written before versioning is cleared exactly once",
+              bool(_session_start_in(d, env)[1])
+              and not _session_start_in(d, env)[1])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(data, ignore_errors=True)
 
 
 def test_the_scope_signal_reads_only_a_real_project_enable():
@@ -2448,6 +2661,104 @@ def test_the_scope_signal_reads_only_a_real_project_enable():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_every_discovered_file_ends_in_exactly_one_state():
+    """`adopted` alone left a third outcome that nobody chose.
+
+    A file the config did not name was neither taken over nor handed back:
+    it stayed live, written by hand, beside a ledger holding the same kind
+    of thing. One maintainer is the whole rule, and two by default is the
+    same shape of defect as the silent install -- an outcome reached because
+    nothing could express the alternative (ADR-0061).
+    """
+    print("\nEvery discovered file ends in one state")
+    sys.path.insert(0, str(SCRIPTS))
+    import scan_project
+
+    d = Path(tempfile.mkdtemp(prefix="ledger-states-"))
+    try:
+        (d / "CHANGELOG.md").write_text(
+            "# Changelog\n\n## 2026-11-20 - b\n\n## 2026-11-01 - a\n",
+            encoding="utf-8")
+        (d / "STATUS.md").write_text("# Status\n\n" + "line\n" * 500,
+                                     encoding="utf-8")
+        (d / "DECISIONS.md").write_text(
+            "# Decisions\n\n## 1. Use X\n\nBecause.\n", encoding="utf-8")
+        cfg, review = scan_project.propose(d)
+
+        check("the changelog is adopted", "changelog" in cfg["adopted"])
+        check("the status log is frozen", cfg["frozen"] == ["STATUS.md"],
+              str(cfg.get("frozen")))
+        check("the single-file decisions document is backfilled",
+              cfg["backfilled"] == ["DECISIONS.md"], str(cfg.get("backfilled")))
+        check("all three keys are present even when a list is empty",
+              {"adopted", "backfilled", "frozen"} <= set(cfg))
+
+        named = set(cfg["frozen"]) | set(cfg["backfilled"])
+        for f in ("STATUS.md", "DECISIONS.md"):
+            check(f"{f} is in exactly one state",
+                  sum((f in cfg["frozen"], f in cfg["backfilled"])) == 1)
+        check("nothing is left unclassified here",
+              "unclassified" not in cfg and bool(named))
+        check("the review explains the freeze rather than just listing it",
+              any("fills no empty ledger role" in r for r in review))
+
+        notes = d / "docs" / "notes"
+        notes.mkdir(parents=True)
+        (notes / "random.md").write_text("x\n", encoding="utf-8")
+        cfg2, review2 = scan_project.propose(d)
+        if "unclassified" in cfg2:
+            check("a file it cannot place is named, not silently dropped",
+                  bool(cfg2["unclassified"]), str(cfg2["unclassified"]))
+            check("and the adoption is told it may not finish",
+                  any("cannot be reported finished" in r for r in review2))
+        else:
+            check("a directory it does not recognise is not silently adopted",
+                  "docs/notes" not in str(cfg2.get("paths")), str(cfg2["paths"]))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_stop_gate_notices_a_write_to_a_frozen_file():
+    """The rule that must not depend on an agent remembering it.
+
+    "Do not write to a frozen file" is a sentence in a skill, and ADR-0003
+    says the sentences are the ones that fail. The hook is what notices.
+    """
+    print("\nA write to a frozen file")
+    d = make_repo()
+    try:
+        (d / "STATUS.md").write_text("# Status\n\nold\n", encoding="utf-8")
+        (d / ".ledger.json").write_text(
+            json.dumps({"version": 1, "adopted": [], "frozen": ["STATUS.md"]}),
+            encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=d, check=True)
+        subprocess.run(["git", "commit", "-qm", "base"], cwd=d, check=True)
+
+        payload = {"cwd": str(d), "hook_event_name": "Stop",
+                   "session_id": "frozen-1"}
+        run_hook("session_start.py", {"cwd": str(d),
+                                      "hook_event_name": "SessionStart"})
+        (d / "STATUS.md").write_text("# Status\n\nold\n\n## new entry\n",
+                                     encoding="utf-8")
+        ctx = context_of(run_hook("stop_gate.py", payload)[0])
+        check("the write is noticed", "STATUS.md" in ctx, ctx[:200])
+        check("and named as the handover being undone",
+              "frozen" in ctx.lower() and "two live systems" in ctx, ctx[:300])
+        check("it says where the content belongs instead",
+              "CHANGELOG" in ctx or "changelog" in ctx, ctx[:400])
+
+        again = context_of(run_hook("stop_gate.py", payload)[0])
+        check("once per distinct change, not once per turn",
+              "STATUS.md" not in again, again[:120])
+
+        (d / "app.py").write_text("print(1)\n", encoding="utf-8")
+        other = context_of(run_hook("stop_gate.py", payload)[0])
+        check("an ordinary file is not called frozen",
+              "frozen" not in other.lower(), other[:160])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def _own_ledger_fingerprint():
     """What this repository's own ledger state looks like, byte for byte.
 
@@ -2468,27 +2779,121 @@ def _own_ledger_fingerprint():
     return fp
 
 
-def test_the_manifest_declares_no_network_hosts():
-    """The plugin reaches nothing, and now says so in the manifest.
+def test_the_manifest_declares_exactly_the_host_the_plugin_reaches():
+    """The manifest and the code have to say the same thing.
 
-    `claude plugin validate` gained a hosts check in CLI 2.1.328 and warns
-    when a plugin declares nothing, which is indistinguishable from a plugin
-    that never looked. An empty list is the declaration that it reaches
-    nothing -- the field is advisory and allows or blocks no traffic.
-
-    Paired with `test_version_check_reports_and_never_phones_home`: that one
-    asserts the behaviour, this one asserts the claim, and they have to agree.
-    A host added here without a reason is the thing to catch.
+    ADR-0055 declared an empty host list because the plugin reached nothing.
+    ADR-0060 spends that on the update check, so the list is now exactly one
+    host -- and the pairing is the point: the claim and the behaviour are
+    checked against each other, so a host appearing in either without the
+    other fails here.
     """
     print()
     print("The manifest's network declaration")
+    sys.path.insert(0, str(SCRIPTS))
+    import update_check
+
     man = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(
         encoding="utf-8"))
     check("the manifest declares a network block", "network" in man,
           f"keys={sorted(man)}")
     hosts = (man.get("network") or {}).get("hosts")
-    check("and it declares an empty host list, matching a plugin that "
-          "reaches nothing", hosts == [], f"hosts={hosts!r}")
+    check("it declares exactly one host", hosts == ["api.github.com"],
+          f"hosts={hosts!r}")
+    check("and it is the host the code actually reaches",
+          update_check.API_HOST == hosts[0]
+          and update_check.LATEST_RELEASE_URL.startswith(
+              f"https://{hosts[0]}/"),
+          update_check.LATEST_RELEASE_URL)
+
+
+def test_the_update_check_is_cheap_quiet_and_tells_nothing_about_the_user():
+    """A network call added to a plugin whose promise was that it had none.
+
+    Everything asserted here is a term of that trade: it asks a public
+    endpoint and sends nothing identifying, it cannot delay a session, it
+    reports from the cache rather than the call, it asks at most every four
+    hours, and it can be switched off (ADR-0060).
+    """
+    print("\nThe published-release check")
+    sys.path.insert(0, str(SCRIPTS))
+    import update_check
+
+    src = (ROOT / "scripts" / "update_check.py").read_text(encoding="utf-8")
+    check("the timeout is two seconds, not more",
+          update_check.TIMEOUT_SECONDS <= 2,
+          str(update_check.TIMEOUT_SECONDS))
+    check("the interval is four hours", update_check.CHECK_INTERVAL_HOURS == 4)
+    code = "\n".join(ln for ln in src.splitlines()
+                     if not ln.lstrip().startswith("#"))
+    check("the request carries no project path or identifier",
+          not any(s in code for s in ("project_dir", "getcwd", "Authorization",
+                                      "access_token", "gethostname",
+                                      "getlogin")), code[:0])
+    check("the endpoint is public and unauthenticated",
+          "releases/latest" in update_check.LATEST_RELEASE_URL)
+
+    data = Path(tempfile.mkdtemp(prefix="ledger-upd-"))
+    try:
+        os.environ["CLAUDE_PLUGIN_DATA"] = str(data)
+        now = time.time()
+        check("a cache that has never been written is stale",
+              update_check.is_stale({}))
+        check("a check from ten minutes ago is not",
+              not update_check.is_stale({"checked_at": now - 600}))
+        check("one from five hours ago is",
+              update_check.is_stale({"checked_at": now - 5 * 3600}))
+
+        os.environ["LEDGER_NO_UPDATE_CHECK"] = "1"
+        before = time.time()
+        update_check.refresh()
+        check("switched off, it sends nothing and returns at once",
+              time.time() - before < 0.5
+              and not (data / update_check.CACHE_NAME).exists())
+        os.environ.pop("LEDGER_NO_UPDATE_CHECK")
+
+        (data / update_check.CACHE_NAME).write_text(
+            json.dumps({"checked_at": time.time(), "latest": "v99.0.0"}),
+            encoding="utf-8")
+        check("it reports from the cache, with or without a network",
+              update_check.latest_known() == "99.0.0",
+              str(update_check.latest_known()))
+        check("and says a published version is ahead of this one",
+              update_check.newer_than_installed() == "99.0.0")
+
+        (data / update_check.CACHE_NAME).write_text(
+            json.dumps({"checked_at": time.time(), "latest": "v0.0.1"}),
+            encoding="utf-8")
+        check("an older published version is not reported",
+              update_check.newer_than_installed() is None)
+
+        (data / update_check.CACHE_NAME).write_text("{ not json",
+                                                    encoding="utf-8")
+        check("a corrupt cache reads as empty rather than raising",
+              update_check.read_cache() == {}
+              and update_check.newer_than_installed() is None)
+
+        # The session briefing must survive the check being impossible --
+        # offline, firewalled, or GitHub down -- without delay or a word.
+        d = make_repo()
+        try:
+            os.environ["LEDGER_NO_UPDATE_CHECK"] = "1"
+            started = time.time()
+            ctx, _msg, p = _session_start_in(
+                d, {"CLAUDE_PLUGIN_DATA": str(data),
+                    "LEDGER_NO_UPDATE_CHECK": "1"})
+            check("session start is unaffected", p.returncode == 0
+                  and "Project memory" in ctx, ctx[:80])
+            check("and is not delayed by it", time.time() - started < 20,
+                  f"{time.time() - started:.1f}s")
+            check("it says nothing about releases when it knows nothing",
+                  "has been released" not in ctx, ctx[-200:])
+        finally:
+            os.environ.pop("LEDGER_NO_UPDATE_CHECK", None)
+            shutil.rmtree(d, ignore_errors=True)
+    finally:
+        os.environ.pop("CLAUDE_PLUGIN_DATA", None)
+        shutil.rmtree(data, ignore_errors=True)
 
 
 def _ledger_is_still_moving(baseline, samples=3, gap=0.4):
@@ -3073,13 +3478,19 @@ def main():
               test_activity_trail_never_records_a_path_outside_the_project,
               test_a_project_that_has_not_opted_in_is_told_so,
               test_a_project_scope_enable_creates_the_ledger,
-              test_a_project_with_its_own_notes_is_never_given_a_second_set,
+              test_a_project_with_its_own_notes_is_offered_a_handover,
+              test_notes_written_minutes_ago_are_scaffolding_not_history,
+              test_the_stop_gate_speaks_when_an_opted_in_project_has_no_ledger,
+              test_the_once_only_marker_is_cleared_by_an_upgrade,
+              test_every_discovered_file_ends_in_exactly_one_state,
+              test_the_stop_gate_notices_a_write_to_a_frozen_file,
               test_the_scope_signal_reads_only_a_real_project_enable,
               test_the_two_defaults_tables_agree,
               test_the_readme_names_the_shipped_version,
               test_the_install_docs_match_the_hook_commands,
               test_the_continuity_note_reaches_an_account_with_nothing_installed,
-              test_the_manifest_declares_no_network_hosts,
+              test_the_manifest_declares_exactly_the_host_the_plugin_reaches,
+              test_the_update_check_is_cheap_quiet_and_tells_nothing_about_the_user,
               test_protections_still_work_without_git,
               test_session_start_says_when_detection_is_degraded,
               test_the_tree_walk_is_bounded,

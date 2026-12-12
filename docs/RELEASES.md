@@ -34,14 +34,95 @@ project, not in the plugin.
 
 Three ways, in increasing order of effort:
 
-- **It tells you.** Once a week at most, if a newer version is already on your
-  machine but not in use, the session briefing says so in one line. It will
-  not act on it or upgrade anything.
-- **Ask.** Run `check_version.py` above, any time.
+- **It tells you.** Once a week at most, the session briefing says in one
+  line that a newer version exists — either one already on your machine but
+  not in use, or one published since. It will not act on it or upgrade
+  anything.
+- **Ask.** Run `check_version.py` above, any time, for what is on your disk;
+  `update_check.py` for what has been released.
 - **Watch the repository.** Releases are tagged at
   [swashbuckler999/decision-ledger](https://github.com/swashbuckler999/decision-ledger).
 
 ---
+
+## 0.2.0
+
+**It starts by itself now. Until this version, it never had.**
+
+An audit of six projects on one machine, all with the plugin enabled at
+project scope, found that it had created a ledger automatically **zero
+times**. Every ledger that existed was made by hand or by a skill somebody
+asked for — four of them within minutes of the install, in the same session,
+because a person was there doing the plugin's job. In the one project where
+nobody did, five hooks sat loaded and inert for two days while eight real
+decisions were taken and written out by hand.
+
+The cause was one condition: auto-creation refused to run in any project that
+already kept notes of its own. For anyone whose habit is to create a
+changelog and a status file at the start of a project — which is to say,
+anyone who would install a decision ledger — that condition is never
+satisfied, and the feature was unreachable by construction.
+
+**If you installed 0.1.1 or 0.1.2 and nothing happened, this is why.**
+Upgrading is the fix, and the notice that was muted in those projects is
+released by the upgrade.
+
+- **A project-scope install is treated as consent, and the plugin takes over
+  rather than declining to start.** Where a project has notes of its own it
+  now says what it is going to do — keep writing the files that can take it,
+  read the rest into records, freeze the rest as the historical copy, move
+  and rewrite nothing — and offers to do it there and then. The offer repeats
+  every session until a ledger exists, instead of being said once and
+  forgotten.
+  See [ADR-0057](project-memory/decisions/ADR-0057-take-the-project-over-do-not-decline-to-start.md).
+- **It can tell a scaffold from a history.** Detection read filenames and
+  nothing else, so a `STATUS.md` written sixty seconds ago and eight months
+  of maintained notes were the same thing. It now uses modification times,
+  file size and the age of the repository's first commit — all of them cheap
+  enough for a hook with a timeout.
+  See [ADR-0059](project-memory/decisions/ADR-0059-tell-a-scaffold-from-a-history-by-age-and-size.md).
+- **What the plugin is doing is said to you, not relayed.** The explanation
+  now goes in the message you see, rather than only in a note asking the
+  agent to mention it in passing. On the day the defect happened, the relayed
+  line reached nobody.
+- **The Stop gate no longer switches itself off where it is needed most.** It
+  used to return silently when a project had no ledger — so a failure to
+  create one disabled every protection at once, including the one whose job
+  is to notice a session ending with nothing recorded.
+  See [ADR-0062](project-memory/decisions/ADR-0062-the-stop-gate-speaks-where-the-ledger-is-missing.md).
+- **A notice muted by an older version is released by the upgrade.** The
+  once-only marker was keyed by the project path alone, so every project
+  silenced by an earlier release would have inherited that silence into this
+  one — suppressing the fix exactly where it was needed.
+  See [ADR-0058](project-memory/decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md).
+- **Adoption leaves no file in an undefined state.** `.ledger.json` could say
+  a file was *adopted* but not that it was *absorbed and retired*, or
+  *deliberately left alone* — so a file that fell through stayed live beside
+  the ledger, written by hand, with nothing recording that anybody had chosen
+  that. Every discovered file now ends in exactly one of **adopted**,
+  **backfilled** or **frozen**, and an adoption that cannot classify a file
+  asks rather than reporting success. A frozen file is never modified — not
+  even to add a note saying it is frozen — and the Stop hook says so if
+  something writes to one.
+  See [ADR-0061](project-memory/decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md).
+- **It can now tell you about a release you have not downloaded.** At most
+  once every four hours it asks GitHub which release is current, and the
+  briefing mentions it at most once a week. This is the first time the plugin
+  has made a network request, and it reverses a decision recorded the other
+  way: what it sends is a plain `GET` to one public endpoint, with no project
+  path, no identifiers and no token; it times out in two seconds, never
+  delays a session, and says nothing when it fails. `LEDGER_NO_UPDATE_CHECK=1`
+  switches it off.
+  See [ADR-0060](project-memory/decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md).
+- **Known limitation, now written down:** a plugin enabled in the middle of a
+  session does nothing until the next one, and nothing inside a hook can
+  detect or announce that — there is no code of ours running in that session
+  to do it. The first session after an install says so in one line.
+  See [ADR-0063](project-memory/decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md).
+
+Nothing in your ledger changes, and nothing is migrated. A `.ledger.json`
+written by an older version keeps working: the two new keys are additions,
+and their absence reads exactly as it did before.
 
 ## 0.1.2
 

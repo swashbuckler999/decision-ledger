@@ -384,9 +384,19 @@ def propose(root):
                 f"{LEDGER_DEFAULTS['decisions']}. Check it by hand: if those are "
                 "records, point `paths.decisions` at that directory instead, or "
                 "you will end up with two decision folders.")
+            unclassified.append(d["path"])
 
     cfg = {"version": 1, "paths": paths, "adopted": sorted(set(adopted))}
     cfg.update(cfg_names)
+
+    # The other two states. `adopted` on its own said nothing about a file it
+    # did not name, so a discovered file could stay live beside the ledger
+    # without anybody choosing that -- see ADR-0061. Every discovered file
+    # now lands in exactly one of adopted / backfill / frozen, and anything
+    # that lands in none is named so the skill has to ask.
+    cfg["backfilled"] = []
+    cfg["frozen"] = []
+    unclassified = []
 
     cl = info["files"].get("changelog")
     if cl:
@@ -415,9 +425,25 @@ def propose(root):
 
     status = info["files"].get("status")
     if status:
+        # Frozen, not "left alone". A status entry is Done / Open / waiting
+        # on / why it shifted -- a snapshot of the briefing with a date on
+        # it, which makes the file a log of past briefings. Every one of
+        # those jobs already has a home: the changelog, the briefing itself,
+        # the journey. It fills no empty role, so by the deciding rule it is
+        # frozen. "Points at it" is what left it live and being written by
+        # hand beside the ledger for a day (ADR-0061).
+        cfg["frozen"].append(status["path"])
         review.append(
-            f"{status['path']} ({status['bytes']:,} bytes) is NOT adopted. The "
-            "briefing is a new file that points at it -- see ADR-0009.")
+            f"{status['path']} ({status['bytes']:,} bytes) is FROZEN, not "
+            "adopted. It cannot be the briefing -- the briefing is capped, "
+            "injected every session and rewritten in place, while a status "
+            "log is long on purpose. But it fills no empty ledger role "
+            "either: what its entries hold is already housed by the "
+            "changelog, the briefing and the journey. So it is kept exactly "
+            "as its author left it, as the historical copy, and never "
+            "written to again. Do NOT add a banner to it saying so -- the "
+            "redirect goes in the briefing and in the README's reading "
+            "order.")
 
     # A record role found as a single FILE rather than a directory. Detected
     # but never adoptable: records are one file each, and REJ-0003 rejected
@@ -431,6 +457,7 @@ def propose(root):
         found = info["files"].get(role)
         if not found:
             continue
+        cfg["backfilled"].append(found["path"])
         review.append(
             f"{found['path']} ({found['bytes']:,} bytes, "
             f"{found.get('lines', 0):,} lines) holds {label} history in ONE "
@@ -500,6 +527,25 @@ def propose(root):
                     "the rejections directly. Work that was considered and "
                     "dropped is the one thing no history can reconstruct, and "
                     "here it is the only thing left to recover.")
+
+    # Named last so it is the final thing read, and emitted even when empty
+    # is not: a key that is sometimes absent is a key nobody checks. An
+    # adoption that cannot place a file must ask rather than finish, so the
+    # skill is told here, by the scanner, which files are still homeless.
+    if unclassified:
+        cfg["unclassified"] = sorted(unclassified)
+        review.append(
+            "UNCLASSIFIED, and the adoption cannot be reported finished "
+            "while they are: " + ", ".join(sorted(unclassified)) + ".\n"
+            "      Every file this project keeps has to end in exactly one "
+            "state -- adopted (it fills a ledger role nothing else fills, "
+            "and the ledger appends to it), backfilled (its content is read "
+            "into records, then it is frozen), or frozen (the ledger "
+            "already fills its role, so it is kept as the historical copy "
+            "and never written to again). A file in none of them stays live "
+            "beside the ledger by default, which is two maintainers for one "
+            "body of knowledge. Ask the user about each, then write it into "
+            "the config. See ADR-0061.")
 
     return cfg, review
 

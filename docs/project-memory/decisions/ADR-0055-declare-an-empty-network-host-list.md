@@ -3,9 +3,9 @@ id: ADR-0055
 type: decision
 title: Declare an empty network host list
 date: 2026-12-12
-status: accepted
+status: superseded
 supersedes: []
-superseded_by: null
+superseded_by: ADR-0060
 related: []
 tags: []
 ---
@@ -103,3 +103,15 @@ have been.
 ## User's own words
 
 > "Yes, fix the manifest"
+
+---
+
+## Superseded by ADR-0060 (2026-12-12)
+
+On the host list only. The plugin now makes one network request -- a published-
+release check against `api.github.com` -- so an empty list is no longer the
+truthful declaration. Everything else here survives and is the reason the new
+declaration is exactly one host: the manifest states what the plugin reaches,
+the claim and the behaviour are pinned against each other, and a host appearing
+in either without the other fails the suite. The still-open question about the
+root `CLAUDE.md` is unaffected and remains open.

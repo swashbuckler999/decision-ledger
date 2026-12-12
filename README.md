@@ -509,10 +509,27 @@ a ledger up.
 
 ## Staying up to date
 
-The session briefing tells you — once a week at most — if a newer version is
-already on your machine but not in use. It never upgrades anything itself, and
-**it makes no network request**: it reads only Claude Code's own plugin cache,
-which you refresh when you choose to.
+The session briefing tells you — once a week at most — when a newer version
+exists. It never upgrades anything itself.
+
+It learns that two ways. The first reads Claude Code's own plugin cache and
+makes **no network request**: it can only see versions you have already
+fetched. The second asks GitHub, at most once every four hours, which release
+is current.
+
+**Exactly what the second one sends.** A plain `GET` to
+`https://api.github.com/repos/swashbuckler999/decision-ledger/releases/latest`
+— a public endpoint, unauthenticated. No project path, no repository name, no
+file names, no identifiers, no token, no telemetry, and a fixed user-agent
+string. GitHub learns that somebody at an IP address asked what the latest
+release is. It times out after two seconds, never delays a session start, and
+says nothing at all when it fails. `api.github.com` is the only host in the
+plugin's manifest.
+
+To switch it off entirely, set `LEDGER_NO_UPDATE_CHECK=1` — then nothing is
+sent and the local check carries on as before. Why the earlier
+"nothing leaves the machine" promise was spent on this, and what it bought:
+[ADR-0060](docs/project-memory/decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md).
 
 ```powershell
 claude plugin marketplace update sayan-skills
@@ -553,7 +570,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**424 checks**, dependency-free. Each one drives a hook with the JSON payload
+**512 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -610,9 +627,9 @@ built and thrown away.
 
 ### Current status
 
-> **v0.1.2 — early, and specific about why.**
+> **v0.2.0 — early, and specific about why.**
 >
-> **Covered:** 424 unit checks and a 24-check session replay. Read-only passes
+> **Covered:** 512 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —
@@ -624,24 +641,47 @@ built and thrown away.
 > not reached zero. The first live session found that no script the skills
 > call was reachable outside the development checkout; the fourth found two
 > correct fixes colliding to produce a false "nothing was recorded" message.
-> The most recent report, from a project with no git repository, found every
-> Stop-hook protection silently off there — including the guard on the one
-> file in the ledger that can lose content, which turned out to be disabled
-> twice over.
+> A report from a project with no git repository found every Stop-hook
+> protection silently off there — including the guard on the one file in the
+> ledger that can lose content, which turned out to be disabled twice over.
+> The two found most recently are below.
 >
 > **If your project is not a git repository**, that case was claimed covered
 > and was not, until 0.1.2. It is now tested; it has not yet been used in
 > anger by anyone.
+>
+> **The largest defect found so far was found in 0.1.2 and fixed in 0.2.0.**
+> An audit of six projects with the plugin enabled at project scope found
+> that it had created a ledger by itself **zero times**. Every ledger that
+> existed had been made by hand, in the same session as the install, by
+> somebody doing the plugin's job while sitting next to it. In the one
+> project where nobody did, nothing happened for two days. The cause was a
+> check that refused to start in any project that already kept notes of its
+> own — which, for anyone disciplined enough to keep a changelog, is every
+> project they will ever create. If you installed 0.1.1 or 0.1.2 somewhere
+> and nothing happened, that is why, and upgrading is the fix.
+>
+> **A second defect, found while fixing that one, also fixed in 0.2.0.**
+> Adoption could report success while leaving a file in no defined state.
+> `.ledger.json` could say a file was *adopted*, but had no way to say it was
+> *absorbed and retired* or *deliberately left alone* — so a file that fell
+> through stayed live beside the ledger, maintained by hand, with nothing
+> recording that anyone had chosen that. In the project that found it, a
+> status file and the ledger's briefing were both being written by hand in
+> the same session. Every discovered file now ends in one of three states,
+> and an adoption that cannot classify a file asks rather than finishing.
 >
 > **What that means for your data:** the defects that could have cost you
 > something — a changelog rewritten with the wrong line endings, a
 > hand-written index overwritten, an entry dropped under concurrent writes —
 > were found earlier and each has a named regression test. The ones found
 > most recently produce a wrong message, or a protection that does nothing,
-> rather than a wrong file. That is a trend, not a guarantee — and a
-> protection that quietly does nothing is the failure mode this project now
-> treats as the most serious, because you cannot tell it from a working
-> one.
+> rather than a wrong file. That is a trend, not a guarantee. The two most
+> recent are a sharper version of the same thing: not a wrong write, but an
+> outcome nobody chose, reached because nothing in the code could express the
+> alternative. A protection that quietly does nothing, and a default nobody
+> decided on, are the failure modes this project now treats as most serious —
+> because neither can be told apart from the thing working.
 
 ---
 

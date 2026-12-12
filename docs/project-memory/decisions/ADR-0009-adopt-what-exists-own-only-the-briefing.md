@@ -75,3 +75,15 @@ does not trigger the unrecorded-work warning. Verified by test.
 
 ## User's own words
 > Think and get the best and correct solution.
+
+---
+
+## Amended by ADR-0061 (2026-12-12)
+
+Right about what the ledger owns, silent about everything it does not. A file
+that was neither adopted nor owned had no state at all, so it stayed live and
+hand-written beside the ledger by default -- two maintainers for one body of
+knowledge, reached because nothing could express the alternative. ADR-0061
+adds `backfilled` and `frozen`, so every discovered file ends the adoption in
+exactly one state and an adoption that cannot classify a file asks instead of
+finishing.

@@ -81,9 +81,41 @@ Record each one's **size and shape**, not just its name. A 300 KB changelog
 and a 10-line stub need different treatment, and the shape decides the mapping
 in step 2.
 
-## 2. Decide what to adopt and what to add
+## 2. Put every file it found into exactly one of three states
 
-Two categories, and the split is not negotiable:
+Not two. `adopted` on its own describes one outcome and silently implies a
+second that nobody chose: a file it does not name is left live, still written
+by hand, beside a ledger that now holds the same kind of thing. That is two
+maintainers for one body of knowledge, which is the thing this whole skill
+exists to prevent. It happened in a real adoption and went unnoticed for a
+day — see ADR-0061.
+
+| State | Meaning | What happens to it afterwards |
+|---|---|---|
+| `adopted` | fills a ledger role nothing else fills | the ledger appends to it, in the file's own style |
+| `backfilled` | holds content the ledger needs, in the wrong shape | read into records by `ledger-backfill`, then frozen |
+| `frozen` | the ledger already fills its role with something else | never written to again; kept as the historical copy |
+
+> **The deciding rule.** A file is **adopted** when it fills a ledger role
+> that is otherwise empty. A file is **frozen** when the ledger already fills
+> that role with something else. No case-by-case judgement is needed, and no
+> file can be left out, because every file either fills an empty role or does
+> not.
+
+**You may not report the adoption finished while any discovered file is in
+none of the three.** The scanner lists those under `unclassified`. Ask about
+each one and write the answer into the config; an adoption that cannot
+classify a file asks, it does not finish.
+
+Three rules that hold in every case:
+
+- **A frozen file is not modified.** No banner inside it saying it is frozen.
+  The handover's promise is that the historical copy stays exactly as its
+  author wrote it. The redirect goes in the briefing and in the README's
+  reading order instead.
+- **Nothing is moved, renamed or rewritten**, in any of the three states.
+- **Freezing creates no new file.** Nothing becomes homeless: the content is
+  already housed, which is precisely why the file fills no empty role.
 
 **Adoptable — map onto the existing file, append in its style**
 
@@ -107,16 +139,46 @@ Two categories, and the split is not negotiable:
   into every session, probably mid-sentence, and invite rewriting a file
   nobody wanted rewritten.
 
-  So: create a new briefing file and have it **point at** the existing status
-  file. They are different artifacts that happen to share a name.
+  **So the status file is `frozen`, not "left alone".** Those are different
+  things, and the difference is the defect in ADR-0061: "cannot be the
+  briefing" was carried through as "stays exactly as it is", and the file
+  went on being written by hand beside the ledger. Look at what a status
+  entry actually holds — Done, Open, waiting on, next, a quote — and it is a
+  snapshot of the briefing with a date on it. Every one of those jobs already
+  has a home:
+
+  | What a status entry held | Where it belongs now |
+  |---|---|
+  | Done — what was built or run | the changelog |
+  | Open, waiting on — right now | the briefing, rewritten each time |
+  | Why it shifted, what was dropped, the user's words | the journey |
+
+  It fills no empty role, so by the deciding rule it is frozen: kept exactly
+  as it is, never written to again, and linked from the briefing as the
+  historical record.
 
 - `index` — generated; never point it at a hand-written index.
 
-## 3. Propose, then wait
+## 3. Say the whole plan out loud, then wait
 
-Show the user a table: each ledger key, what you propose to map it to, whether
-that is adopt or create, and why. Call out anything surprising, especially a
-large status file you are deliberately not adopting.
+Show the user a table with one row per **file**, not per ledger key: the file,
+the state it will end in, and who writes it afterwards. Spell out what a
+handover means before they agree to it — adopted files keep being written, in
+their own style; backfilled files are read into records and then closed;
+frozen files are kept exactly as they are, as the historical copy. Nothing is
+moved, rewritten or deleted in any case, and the ledger is the only thing
+maintaining the project's memory afterwards.
+
+| File | State | Who writes it now |
+|---|---|---|
+| `CHANGELOG.md` | adopted | the ledger, in the file's own style |
+| `docs/JOURNEY.md` | adopted | the ledger, dated, append-only |
+| `DECISIONS.md` | backfilled, then frozen | nobody — its content moves into records |
+| `STATUS.md` | frozen | nobody — kept as written |
+| `docs/project-memory/00-PROJECT-STATE.md` | new briefing | the ledger, rewritten as state changes |
+
+Call out anything surprising, especially a large status file being frozen
+rather than adopted, and anything the scanner listed as `unclassified`.
 
 **Do not write the config until they agree.** This is the step where a wrong
 guess silently attaches the ledger to the wrong file.
@@ -135,12 +197,21 @@ Include only the keys that differ from the defaults, plus `adopted`:
     "decisions": "docs/adr"
   },
   "adopted": ["changelog", "decisions"],
-  "notes": "STATUS.md (98 KB) is a status log, not a briefing - see ADR-0009."
+  "backfilled": ["DECISIONS.md"],
+  "frozen": ["STATUS.md"],
+  "notes": "STATUS.md (98 KB) is a status log, frozen at the handover - ADR-0061."
 }
 ```
 
-`adopted` is what tells every other skill that a file belongs to someone else
-and must only ever be appended to.
+`adopted` lists ledger **roles** whose file belongs to someone else and must
+only ever be appended to. `backfilled` and `frozen` list **paths**, because
+they are statements about files rather than about roles.
+
+Every file the scanner discovered appears in exactly one of the three. If the
+proposal came back with an `unclassified` key, that key must be gone — its
+entries resolved into one of the other three — before the config is written.
+The Stop hook warns when a session writes to anything in `frozen`, so a file
+that silently goes live again is noticed rather than discovered months later.
 
 ### Match the changelog's order and format
 
@@ -191,11 +262,29 @@ Draft it from the project's own documents first, and only then from the code.
 Mark anything inferred as inferred. A briefing that presents guesses as settled
 fact is worse than no briefing, because the next session acts on it.
 
-Point at what you did not absorb:
+Give it a **"Where new work is recorded"** section, one line per role, naming
+the file. Without it the next session has to guess which of two plausible
+files to write to, and guessing wrong is how a frozen file comes back to
+life:
+
+```markdown
+## Where new work is recorded
+
+- Changes            -> CHANGELOG.md (adopted; the ledger appends here)
+- Decisions          -> docs/project-memory/decisions/
+- Rejections         -> docs/project-memory/rejections/
+- Narrative, pivots  -> docs/JOURNEY.md (adopted)
+- Current state      -> this file
+
+Frozen at the handover on 2026-12-12, kept as written and no longer updated:
+STATUS.md (the status log up to that date), DECISIONS.md (its content is in
+ADR-0002..0009).
+```
+
+Say what you did not absorb, in the same place:
 
 ```markdown
 Full history: CHANGELOG.md (369 KB, maintained by hand since 2026-03).
-Detailed status log: STATUS.md. This briefing summarises; those are the record.
 ```
 
 ## 7. Tell the user what is not covered
@@ -203,7 +292,11 @@ Detailed status log: STATUS.md. This briefing summarises; those are the record.
 Say plainly:
 
 - Which existing files are now adopted, and that they will only be appended to
-- That no existing content was read into records, so the rejections folder
+- Which are frozen, that they are kept exactly as written, and where the
+  content they used to carry is recorded from now on
+- Which are waiting on `ledger-backfill` to be read into records before they
+  are frozen — until that runs they are neither, and the handover is not done
+- That no existing content was read into records yet, so the rejections folder
   starts empty even though the project has surely rejected things before
 
 Then hand over to **`ledger-backfill`**, which is the skill for exactly that.

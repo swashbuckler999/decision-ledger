@@ -189,6 +189,45 @@ def orphan_warning(cwd, payload):
                                  journey=L.rel_path("journey", payload))
 
 
+FROZEN_MESSAGE = """\
+A file frozen at the ledger handover was written to this session:
+
+{files}
+
+Frozen means the ledger took over what that file used to carry, and the file
+stays as its author left it -- the historical copy, not a second place to
+record things. Writing to it again puts two live systems on the same
+knowledge, which is what the handover existed to end.
+
+Put what you wrote there into the ledger instead ({changelog} if it is a
+change, a record if it is a decision, {journey} if it is narrative), and put
+the frozen file back as it was. If it genuinely has to be live again, say so
+and move it out of `frozen` in .ledger.json deliberately.
+"""
+
+
+def frozen_warning(cwd, files, payload):
+    """Something wrote to a file that was handed over and closed.
+
+    Adoption used to leave files in an undefined state: not adopted, not
+    absorbed, simply not mentioned again, while still being maintained by
+    hand beside the ledger. Naming the state in `.ledger.json` is half the
+    fix; noticing a write to one is the half that does not depend on anybody
+    remembering (ADR-0003, ADR-0061).
+    """
+    if not files:
+        return None
+    hit = sorted(f for f in files if L.is_frozen_path(f, payload))
+    if not hit:
+        return None
+    if already_reported(cwd, "last-frozen", digest_of(hit), payload):
+        return None
+    return FROZEN_MESSAGE.format(
+        files="\n".join(f"  {f}" for f in hit[:10]),
+        changelog=L.rel_path("changelog", payload),
+        journey=L.rel_path("journey", payload))
+
+
 def unrecorded_warning(cwd, files, payload):
     if files is None:
         return None  # detection unavailable; SessionStart has already said so
@@ -305,12 +344,84 @@ def complete_the_trail(cwd, files, payload):
         pass  # working notes: never worth failing a session over
 
 
+NO_LEDGER_MESSAGE = """\
+This project is switched on for decision-ledger but has no ledger, so nothing
+this session decided has been recorded anywhere.
+
+{notes}
+
+Say so to the user before the session ends, and offer to set it up now. One
+session's reasoning is small; two days of it is what this cost the last time
+nobody said anything.
+"""
+
+NO_LEDGER_WITH_NOTES = ("It already keeps its own notes ({names}), so the way "
+                        "in is the `ledger-adopt` skill: it maps the ledger "
+                        "onto them and writes nothing until the mapping is "
+                        "approved.")
+NO_LEDGER_FRESH = ("Ask for the `decision-ledger` skill and it will create "
+                   "the ledger and write the first record.")
+
+
+def _said_this_session(payload, key):
+    """Once per session, remembered outside the project.
+
+    The usual marker lives in the state directory, and there is no ledger
+    here to hold one -- `activity_dir` would create the very directory this
+    situation is about. The plugin's own data directory has no such problem.
+    Nowhere to remember means saying it anyway, for REJ-0009's reason.
+    """
+    data = os.environ.get("CLAUDE_PLUGIN_DATA")
+    session = str(payload.get("session_id") or "")
+    if not data or not session:
+        return False
+    try:
+        import hashlib
+        name = hashlib.sha256(
+            f"{key}:{session}".encode("utf-8")).hexdigest()[:16]
+        stamp = Path(data) / "said-this-session" / name
+        if stamp.exists():
+            return True
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(L.now_iso(), encoding="utf-8")
+    except Exception:
+        return False
+    return False
+
+
+def no_ledger_warning(payload):
+    """The gate used to switch itself off exactly where it was needed.
+
+    `if not ledger_exists(payload): return` made every protection in the
+    plugin conditional on the ledger existing, so a failure to create one
+    removed all of them at once and left nothing that could notice (D5).
+    In a project that asked for the ledger by name, a turn that ends with
+    the reasoning unrecorded is the thing this hook exists to catch --
+    whether the reason is that nobody wrote a record or that there is
+    nowhere to write one.
+
+    Only where the project asked. Account-wide installs stay silent here:
+    SessionStart has already said its piece once, and a reminder at the end
+    of every turn in a repository the user never named is the noise REJ-0004
+    exists to avoid.
+    """
+    cwd = L.project_dir(payload)
+    if not L.project_scope_enabled(cwd):
+        return
+    if _said_this_session(payload, "no-ledger"):
+        return
+    notes = L.own_notes(cwd)
+    L.emit_context("Stop", NO_LEDGER_MESSAGE.format(
+        notes=(NO_LEDGER_WITH_NOTES.format(names=", ".join(notes["names"][:5]))
+               if notes["names"] else NO_LEDGER_FRESH)))
+
+
 def body():
     payload = L.read_hook_input()
     if payload.get("stop_hook_active"):
         return  # already continuing once; never loop
     if not L.ledger_exists(payload):
-        return
+        return no_ledger_warning(payload)
 
     cwd = L.project_dir(payload)
     files = changed_files(cwd, payload)
@@ -325,6 +436,7 @@ def body():
     # they now run first and unconditionally.
     warnings = [w for w in (orphan_warning(cwd, payload),
                             missing_briefing_warning(cwd, payload),
+                            frozen_warning(cwd, files, payload),
                             unrecorded_warning(cwd, files, payload),
                             store_summary_warning(cwd, files, payload)) if w]
 

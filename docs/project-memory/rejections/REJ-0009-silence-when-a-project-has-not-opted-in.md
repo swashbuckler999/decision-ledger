@@ -82,3 +82,17 @@ price of being able to tell working from broken.
 > Everyone will think it is working after installation, but effectively it
 > needs another command to start. It is better to auto-start after install,
 > isn't it? User will think this plugin doesn't work after installtion."
+
+---
+
+## Still rejected, and its scope settled (ADR-0057, 2026-12-12)
+
+ADR-0057 asked directly whether the guard kept here -- one line, once per
+project, never repeated -- covers a project that enabled the plugin in its own
+settings. It does not. This rejection was written about a project the user
+never named, and its own re-evaluation trigger says the thing that would not
+reverse it is "the notice being unwelcome once in a project that genuinely has
+the plugin on". Where the user named the repository and no ledger exists, the
+message is an unanswered question rather than a nag, and it now repeats every
+session until it is answered. The account-wide path is unchanged: still once,
+still remembered -- though now per version rather than forever (ADR-0058).

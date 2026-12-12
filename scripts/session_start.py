@@ -73,6 +73,55 @@ def upgrade_note():
         return None
 
 
+def release_note():
+    """One line about a newer *published* release. Never fatal, never slow.
+
+    `upgrade_note` above answers "is a newer version already on this disk",
+    which is the whole of what can be known without asking anybody. This
+    answers "has one been published", which cannot. The check runs at most
+    every four hours, times out in two seconds, fails silently, and reports
+    from the cache rather than from the call -- see update_check.py, and
+    ADR-0060 for why the no-network promise was spent on this.
+
+    Said at most once a week, like the local notice, and for the same
+    reason: a line about upgrading at the top of every session is noise.
+    """
+    try:
+        import time
+        import update_check
+
+        cache = update_check.refresh()
+        newer = update_check.newer_than_installed(cache)
+        if not newer:
+            return None
+
+        home = os.environ.get("CLAUDE_PLUGIN_DATA")
+        if home:
+            stamp = Path(home) / "last-release-notice"
+            try:
+                if stamp.is_file():
+                    parts = stamp.read_text(encoding="utf-8").split()
+                    last = float(parts[0]) if parts else 0.0
+                    said = parts[1] if len(parts) > 1 else ""
+                    if (time.time() - last < UPGRADE_INTERVAL_DAYS * 86400
+                            and said == newer):
+                        return None
+                stamp.parent.mkdir(parents=True, exist_ok=True)
+                stamp.write_text(f"{time.time()} {newer}", encoding="utf-8")
+            except OSError:
+                pass  # cannot remember: say it rather than go silent
+
+        return (
+            f"**{newer}** has been released; this machine is running "
+            f"**{update_check.check_version.installed_version()}**. Tell the "
+            "user, once, in a single line -- do not act on it, and do not "
+            "upgrade anything yourself.\n\n"
+            "```\n" + update_check.check_version.UPDATE_HINT.strip() + "\n```"
+            f"\n\nWhat changed: {update_check.check_version.RELEASES_URL}")
+    except Exception:
+        return None
+
+
 NO_GIT = """\
 This project is not a git repository, so change detection for this session is
 file size and modification time alone, and nothing here has a previous version
@@ -115,13 +164,19 @@ def detection_note(source):
 
 
 def _notice_already_given(root):
-    """Has this project already been told? Remembered outside the project.
+    """Has this project already been told, by THIS version of the plugin?
 
     The marker cannot live in the project: the whole point is that the
     project has no ledger, and writing a dotfile into a repository to say
     "we mentioned ourselves once" is the kind of thing a plugin gets
     uninstalled for. It goes in the plugin's own data directory, keyed by a
     hash of the project path.
+
+    Keyed by version as well as path, and cleared on upgrade. Keyed by the
+    path alone it outlived the release that wrote it: a project silenced by
+    0.1.1 stayed silenced under 0.1.2, so a fix to what the notice says
+    could never reach the projects it was written for. The marker records
+    which version spoke; a different version speaks again. See ADR-0058.
 
     When there is nowhere to remember (no data directory, unwritable disk),
     say it anyway. A repeated line is a smaller failure than silence, which
@@ -130,18 +185,155 @@ def _notice_already_given(root):
     data = os.environ.get("CLAUDE_PLUGIN_DATA")
     if not data:
         return False
+    version = L.plugin_version()
     try:
         import hashlib
         key = hashlib.sha256(
             str(Path(root).resolve()).lower().encode("utf-8")).hexdigest()[:16]
         stamp = Path(data) / "told-about-optin" / key
-        if stamp.exists():
-            return True
+        if stamp.is_file():
+            first = stamp.read_text(encoding="utf-8").strip().splitlines()[:1]
+            # A marker from before versioning has no version line; treat it
+            # as another version's, so the upgrade clears it exactly once.
+            if first and first[0].strip() == version:
+                return True
         stamp.parent.mkdir(parents=True, exist_ok=True)
-        stamp.write_text(L.now_iso(), encoding="utf-8")
+        stamp.write_text(f"{version}\n{L.now_iso()}\n", encoding="utf-8")
     except Exception:
         return False
     return False
+
+
+RESTART_NOTE = (
+    "If the plugin looked inert after you switched it on: hooks are "
+    "registered when a session starts, so a mid-session install does "
+    "nothing until the next one. This is that next one.")
+
+
+# What the user is told, in the two cases that are actually different.
+# It goes in `systemMessage`, which reaches the user directly, rather than
+# only in context asking the agent to relay a line -- on 11 December the
+# relayed line reached nobody (D4).
+NEW_PROJECT_MESSAGE = """\
+decision-ledger is now active here.
+
+This project has no history to absorb, so a ledger has been created at {dir}/ \
+and recording starts now. {briefing} is a placeholder nobody has written yet.
+{restart}"""
+
+HANDOVER_PLAN = """\
+decision-ledger is now active here, and this project already has history: \
+{names}.
+
+From here I will maintain it. What can keep being written -- a changelog, a \
+status file, a journey -- I will go on writing in place and in its own style. \
+What cannot, I will read into records. From the handover on, those originals \
+are frozen: they stay exactly as they are, as the historical copy, and \
+nothing is moved, rewritten or deleted. One thing maintaining the project's \
+memory afterwards, not two.
+
+Shall I take it over?
+{created}{restart}"""
+
+CREATED_TOO = ("\nThe ledger directories have been created at {dir}/ so "
+               "nothing from this session is lost while you decide. Your own "
+               "files have not been touched.\n")
+
+
+def _handover_context(notes, created, root):
+    """What the agent is told to do about a project with history."""
+    adopt = (
+        "# Project memory (decision-ledger) -- handover offered\n\n"
+        "This project is switched on for decision-ledger at project scope -- "
+        "the user named this repository, so this is consent, not a guess -- "
+        "and it already keeps notes of its own:\n\n"
+        + "\n".join(f"- `{n}`" for n in notes["names"])
+        + (f"\n\nTreated as history rather than scaffolding because "
+           f"{notes['why']}.\n" if notes["why"] else
+           "\n\nTreated as this session's own scaffolding: nothing here is "
+           "older than a couple of days.\n")
+        + "\n**Put the offer to the user and act on their answer in this "
+          "session.** Do not name a skill and leave it for someone to "
+          "remember later: that is how this plugin sat inert for two days "
+          "while eight decisions were written by hand.\n\n"
+          "On a yes, run the `ledger-adopt` skill now. It maps the ledger "
+          "onto what is already there and writes nothing until the mapping "
+          "is approved. Where there is history worth reading and no notes "
+          "cover it, follow with `ledger-backfill`. Never restructure, move "
+          "or rewrite a file the project already has (REJ-0006, ADR-0008) -- "
+          "adoption appends in the file's own style, and anything not "
+          "adopted is left frozen as the historical copy.\n\n"
+          "On a no, say that nothing will be recorded automatically and "
+          "leave it there.\n")
+    if created:
+        adopt += (
+            "\nThe ledger directories were created this session so the hooks "
+            "are live, and `" + L.DEFAULTS["briefing"] + "` is a placeholder "
+            "nobody has written. Do not infer the project's state and present "
+            "it as fact.\n")
+    return adopt
+
+
+def opted_in_without_ledger(payload, root, notes):
+    """The user switched this plugin on for THIS project, and there is no
+    ledger yet. Three situations, and none of them is silence.
+
+    This case used to fall through to the account-wide path the moment the
+    project kept any notes of its own: told once, then muted for good. The
+    two are not the same situation. One is a user who never asked for this
+    repository to be covered; the other wrote the plugin into this
+    repository's own settings file and then got the treatment designed for
+    the first (D2, ADR-0057).
+
+    - No notes at all: create the ledger and say so. Unchanged, and it was
+      always correct -- it was simply unreachable for anyone whose standing
+      rules create a CHANGELOG before any plugin is installed.
+    - Notes this session's own scaffolding wrote: create the ledger too --
+      the originals are young, nothing is at risk, and leaving the hooks off
+      is the larger harm -- and offer the handover.
+    - Notes that are somebody's history: create nothing yet. The adoption
+      may map the ledger ONTO those files, so creating
+      `docs/project-memory/` first would pre-empt a mapping that ADR-0012
+      says the user approves. Offer the handover, and keep offering it every
+      session until a ledger exists. A project-scope install is consent, and
+      REJ-0009's argument against repeating a message was written for the
+      project that never asked (ADR-0057).
+    """
+    first_contact = not _notice_already_given(root)
+    restart = "\n" + RESTART_NOTE if first_contact else ""
+
+    if not notes["names"]:
+        made = L.create_ledger(root)
+        if not made:
+            return
+        L.emit_context(
+            "SessionStart",
+            "# Project memory (decision-ledger)\n\n"
+            "This project was switched on for decision-ledger and had no "
+            "ledger, so one was just created:\n\n"
+            + "\n".join(f"- `{m}`" for m in made)
+            + "\n\nTell the user in one line that it is now active and "
+              "that `" + L.DEFAULTS["briefing"] + "` is a placeholder "
+              "nobody has written. Offer to fill it in from what can be "
+              "verified -- the code, the README, their own answers -- and "
+              "do not infer the project's state and present it as fact.",
+            extra={"systemMessage": NEW_PROJECT_MESSAGE.format(
+                dir=L.DEFAULTS["briefing"].rsplit("/", 1)[0],
+                briefing=L.DEFAULTS["briefing"], restart=restart)})
+        return
+
+    created = []
+    if not notes["established"]:
+        created = L.create_ledger(root)
+
+    L.emit_context(
+        "SessionStart",
+        _handover_context(notes, created, root),
+        extra={"systemMessage": HANDOVER_PLAN.format(
+            names=", ".join(notes["names"][:6]),
+            created=CREATED_TOO.format(
+                dir=L.DEFAULTS["briefing"].rsplit("/", 1)[0]) if created else "",
+            restart=restart)})
 
 
 def not_opted_in(payload):
@@ -154,41 +346,22 @@ def not_opted_in(payload):
     after installation ... User will think this plugin doesn't work after
     installtion."
 
-    Two cases:
+    Two cases, and they are not the same situation:
 
     - The plugin is switched on in THIS project's settings. The user named
-      this repository, so the ledger is created and the session proceeds as
-      normal -- unless the project already keeps notes of its own, in which
-      case creating a parallel structure is the one thing not to do, and
-      `ledger-adopt` is named instead.
+      this repository; that is consent. Handled in
+      `opted_in_without_ledger`, which creates the ledger or offers the
+      handover and goes on saying so until one exists.
     - It is switched on account-wide. That makes the plugin available
       everywhere and chosen nowhere, so nothing is written. The project is
       told once how to opt in.
     """
     root = L.project_dir(payload)
+
+    if L.project_scope_enabled(root):
+        return opted_in_without_ledger(payload, root, L.own_notes(root))
+
     existing = L.keeps_own_notes(root)
-
-    if L.project_scope_enabled(root) and not existing:
-        made = L.create_ledger(root)
-        if made:
-            L.emit_context(
-                "SessionStart",
-                "# Project memory (decision-ledger)\n\n"
-                "This project was switched on for decision-ledger and had no "
-                "ledger, so one was just created:\n\n"
-                + "\n".join(f"- `{m}`" for m in made)
-                + "\n\nTell the user in one line that it is now active and "
-                  "that `" + L.DEFAULTS["briefing"] + "` is a placeholder "
-                  "nobody has written. Offer to fill it in from what can be "
-                  "verified -- the code, the README, their own answers -- and "
-                  "do not infer the project's state and present it as fact.",
-                extra={"systemMessage":
-                       "decision-ledger: created "
-                       + L.DEFAULTS["briefing"].rsplit("/", 1)[0]
-                       + "/ for this project. It is empty until something is "
-                         "recorded."})
-        return
-
     if _notice_already_given(root):
         return
 

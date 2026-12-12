@@ -127,6 +127,22 @@ def plugin_root():
     return Path(__file__).resolve().parent.parent
 
 
+def plugin_version():
+    """The running plugin's own version, or "unknown".
+
+    Used to key the markers that suppress a message once. A marker keyed by
+    the project path alone outlives the version that wrote it, so every
+    project already silenced inherits the silence into the release that
+    fixes it -- which is where the fix is needed most.
+    """
+    try:
+        data = json.loads((plugin_root() / ".claude-plugin" /
+                           "plugin.json").read_text(encoding="utf-8"))
+        return str(data.get("version") or "").strip() or "unknown"
+    except Exception:
+        return "unknown"
+
+
 def config(payload=None):
     """The project's .ledger.json, or {} when it has none.
 
@@ -251,6 +267,34 @@ def is_ledger_path(rel_path, payload=None):
     """True if a repo-relative path belongs to the ledger."""
     rel = Path(rel_path).as_posix()
     for known in ledger_paths(payload):
+        if rel == known or rel.startswith(known.rstrip("/") + "/"):
+            return True
+    return False
+
+
+def frozen_paths(payload=None):
+    """Repo-relative paths the ledger has taken over and stopped writing.
+
+    The third state. `adopted` alone described two outcomes that are not the
+    same thing -- "the ledger appends to this now" and "nobody touched it and
+    it is still being written by hand" -- so a file could stay live beside
+    the ledger without anyone deciding that it should. That is dual
+    maintenance reached by default rather than chosen, which is the same
+    failure as the silent install one layer up (ADR-0061).
+
+    A frozen file is the historical copy: never written to again, never
+    modified to say so, kept exactly as its author left it.
+    """
+    value = config(payload).get("frozen")
+    if not isinstance(value, list):
+        return []
+    return [Path(v).as_posix() for v in value if isinstance(v, str) and v]
+
+
+def is_frozen_path(rel_path, payload=None):
+    """True if this repo-relative path was frozen at the handover."""
+    rel = Path(rel_path).as_posix()
+    for known in frozen_paths(payload):
         if rel == known or rel.startswith(known.rstrip("/") + "/"):
             return True
     return False
@@ -1008,27 +1052,88 @@ def project_scope_enabled(root):
     return False
 
 
-def keeps_own_notes(root):
-    """Names of the project's existing notes, if it keeps any.
+# A scaffold younger than this is treated as this session's own work rather
+# than as somebody's history. Two days, not two hours: the gap that exposed
+# the defect was 69 minutes, and the thing on the other side of the line is
+# measured in months. Anything in between is called history, because offering
+# a handover on a young project costs a sentence and declining one on an old
+# project is how the plugin went silent for two days.
+SCAFFOLD_MAX_AGE_DAYS = 2
 
-    Auto-creating `docs/project-memory/` beside a project's own `docs/adr/`
-    manufactures the duplication `ledger-adopt` exists to prevent, so this is
-    checked before anything is written.
+# A notes file this large was not written an hour ago by a scaffolding pass.
+# Size is free -- the stat has already happened -- and it is the only age
+# signal that survives in a project with no git whose files were all touched
+# today.
+ESTABLISHED_BYTES = 20_000
 
-    Deliberately cheap: file names in the root and one level into `docs/`,
-    plus the known memory directories. No git, no file contents, no history
-    mining -- this runs inside a SessionStart hook with a timeout, on
-    repositories of unknown size.
+
+def repo_age_days(root):
+    """Age of the repository's first commit in days, or None.
+
+    `rev-list --max-parents=0` is the root commit and costs one object read,
+    unlike `log --reverse`, which walks the whole history. The function runs
+    inside a SessionStart hook with a timeout, so the cheap form is the only
+    one available (ADR-0045's cost section).
+    """
+    import subprocess
+    import time
+    try:
+        out = subprocess.run(
+            ["git", "log", "--max-parents=0", "--format=%ct", "--max-count=1"],
+            cwd=str(root), capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=10)
+    except Exception:
+        return None
+    first = (out.stdout or "").strip().splitlines()
+    if out.returncode != 0 or not first:
+        return None
+    try:
+        return max(0.0, (time.time() - float(first[0])) / 86400.0)
+    except ValueError:
+        return None
+
+
+def own_notes(root):
+    """What notes this project already keeps, and whether they are history.
+
+    Two questions, not one. `keeps_own_notes` only ever answered the first,
+    by filename, and the second is the one that decides what to do: a
+    `STATUS.md` written sixty seconds ago by a scaffolding pass and eight
+    months of maintained notes are the same string. Treating them alike is
+    what made the auto-create branch unreachable for anyone whose standing
+    rules create those files at the start of every project -- which is
+    exactly the population that installs a decision ledger.
+
+    Returns {"names": [...], "established": bool, "why": str}.
+
+    Cheap by construction: filenames in the root and one level into `docs/`,
+    the known memory directories, the `stat` those listings already did, and
+    one root-commit lookup. No file contents, no history mining -- this runs
+    inside a SessionStart hook with a timeout.
     """
     root = Path(root)
     try:
         import scan_project as S
     except Exception:
-        return []
+        return {"names": [], "established": False, "why": ""}
 
+    import time
     interesting = ("changelog", "status", "journey", "decisions",
                    "rejections", "constraints")
     found = []
+    oldest_days = None
+    biggest = 0
+
+    def note(path, name):
+        nonlocal oldest_days, biggest
+        found.append(name)
+        try:
+            st = path.stat()
+        except OSError:
+            return
+        age = max(0.0, (time.time() - st.st_mtime) / 86400.0)
+        oldest_days = age if oldest_days is None else max(oldest_days, age)
+        biggest = max(biggest, st.st_size)
 
     def look(folder, limit=200):
         if not folder.is_dir():
@@ -1039,7 +1144,7 @@ def keeps_own_notes(root):
             return
         for f in entries:
             if f.is_file() and S.role_of(f) in interesting:
-                found.append(f.name)
+                note(f, f.name)
 
     look(root)
     look(root / "docs")
@@ -1048,11 +1153,37 @@ def keeps_own_notes(root):
         if d.as_posix().endswith("project-memory"):
             continue  # our own layout is not somebody else's notes
         try:
-            if d.is_dir() and any(p.is_file() for p in d.iterdir()):
-                found.append(rel + "/")
+            files = [p for p in d.iterdir() if p.is_file()] if d.is_dir() else []
         except OSError:
-            pass
-    return sorted(set(found))
+            files = []
+        for p in files[:50]:
+            note(p, rel + "/")  # one name for the directory, deduped below
+
+    names = sorted(set(found))
+    if not names:
+        return {"names": [], "established": False, "why": ""}
+
+    why = ""
+    if oldest_days is not None and oldest_days > SCAFFOLD_MAX_AGE_DAYS:
+        why = f"they have been here {oldest_days:.0f} days"
+    elif biggest >= ESTABLISHED_BYTES:
+        why = f"one of them is {biggest // 1000} KB of writing"
+    else:
+        age = repo_age_days(root)
+        if age is not None and age > SCAFFOLD_MAX_AGE_DAYS:
+            why = f"this repository is {age:.0f} days old"
+
+    return {"names": names, "established": bool(why), "why": why}
+
+
+def keeps_own_notes(root):
+    """Names of the project's existing notes, if it keeps any.
+
+    The name-only question. `own_notes` answers it together with the one
+    that decides what to do about it; this remains for callers that only
+    need to know whether there is anything there at all.
+    """
+    return own_notes(root)["names"]
 
 
 STUB_BRIEFING = """\
