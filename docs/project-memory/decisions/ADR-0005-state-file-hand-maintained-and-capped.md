@@ -6,7 +6,7 @@ date: 2026-11-24
 status: accepted
 supersedes: []
 superseded_by: null
-related: [ADR-0004, ADR-0064]
+related: [ADR-0004, ADR-0064, ADR-0066]
 tags: [schema, cold-start]
 ---
 
@@ -78,3 +78,28 @@ still lose its last ten lines. SessionStart and the Stop gate now both report
 the file's length, how many lines reached no session, and the two ways out.
 
 See ADR-0064 for the reasoning, the routes rejected, and what would reverse it.
+
+---
+
+## Amendment, 2026-12-13 (ADR-0066)
+
+The cap is gone entirely; yesterday's amendment, which made it configurable,
+lasted a day.
+
+The decision that survives is the one this record was actually about: the state
+file is **hand-maintained, not generated**, because its value is the synthesis
+no record contains. That still holds.
+
+What was wrong was the reasoning for 150 lines. This record said an uncapped
+state file "accretes history, stops being a briefing, and gets skimmed". It
+accretes only if it is appended to -- and it is not supposed to be. It is a
+compaction, rewritten each time to say what is true now, so its size tracks how
+much is in flight rather than how old the project is. A ten-year project with
+three open threads has a short one.
+
+The cap was a proxy for "is this still a briefing", which a line count cannot
+measure. The replacement is shape: everything in it is either current, or a
+pointer to the record holding the detail. Unmeasurable by the plugin, and
+correct, which is the better trade.
+
+The title's "capped at 150 lines" is historical. See ADR-0066.

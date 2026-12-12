@@ -2,10 +2,11 @@
 
 **Updated:** 2026-12-12
 
-Read this first. It is capped on purpose -- 200 lines here, set in
-`.ledger.json`; the default is 150. It is the briefing, not the history, and
-anything past the cap reaches no session. Detail lives in the numbered
-records; see `INDEX.md` for the map.
+Read this first. It is a compaction of what is true now, not a history and not
+a log: it is rewritten rather than appended to, and every claim in it either
+is current or points at the record that holds the detail. There is no line
+limit (ADR-0066). `INDEX.md` is the map -- its **By subject** section is the
+index, **Cited by** says what already leans on each record.
 
 ## What this is
 
@@ -29,7 +30,7 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 551 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 582 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -95,7 +96,22 @@ Working skeleton, not yet exercised in anger.
   set per project with `"state_max_lines"`, and the overflow reported at
   SessionStart and at Stop with the split named first (ADR-0064, amending
   ADR-0005). This repo's own briefing was 177 lines; it now declares 200
-- Those three defects are one bug at three altitudes: nothing crashed,
+- **A reversed rejection stayed asserted as settled.** Rejections were
+  injected with no status filter and no vocabulary existed for a reversal, so
+  after one the briefing would tell every session not to propose what the
+  project had just adopted. Now `reverses` / `reversed_by` / `status:
+  reversed`, an "argued both ways" section, and a Stop-gate check that both
+  halves of the link exist (ADR-0065)
+- **The cap went entirely**, one day after being made configurable: a briefing
+  is a compaction, rewritten rather than appended to, so its size tracks what
+  is in flight and not the calendar. `state_max_lines` is opt-in, a 2000-line
+  backstop replaces the default, and the user-facing truncation message is
+  gone -- there was nothing they could do with it (ADR-0066, superseding
+  ADR-0064). Proportionality and growth detection are deferred, not refused
+- `INDEX.md` gained **By subject** (from tags nothing had ever read) and
+  **Cited by** (the relational fields reversed) -- it was a table of contents
+  calling itself an index (ADR-0067)
+- Those four defects are one bug at four altitudes: nothing crashed,
   nothing was logged, and an outcome nobody chose was reached because no code
   could express the alternative. The test for a fix here is no longer "does
   it behave correctly" but "could anyone tell if it did not"

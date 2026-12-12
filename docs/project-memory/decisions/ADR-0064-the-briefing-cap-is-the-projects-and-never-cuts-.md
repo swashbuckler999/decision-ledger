@@ -3,10 +3,10 @@ id: ADR-0064
 type: decision
 title: The briefing cap is the project's, and never cuts in silence
 date: 2026-12-12
-status: accepted
+status: superseded
 supersedes: []
-superseded_by: null
-related: [ADR-0005, ADR-0003, ADR-0057, ADR-0061]
+superseded_by: ADR-0066
+related: [ADR-0005, ADR-0003, ADR-0057, ADR-0061, ADR-0066]
 tags: [schema, cold-start, hooks, silent-failure]
 ---
 
@@ -172,3 +172,29 @@ Both readings were right and they set the shape of the fix: the cap is the
 project's to choose, and the truncation is the thing that had to stop being
 silent. Nothing in the repository was being lost; the orientation at the start
 of a session was.
+
+---
+
+## Amendment, 2026-12-13 (superseded by ADR-0066)
+
+Superseded the next day, in two steps, both driven by the user.
+
+**The number went first.** This record argued that a cap must exist because the
+briefing is injected into every session, so every line is paid for forever.
+The arithmetic does not carry the weight that was put on it -- 1500 lines is
+roughly 24k tokens, and the real comparison is against an agent reading six
+records to orient itself, which often costs more and happens less reliably.
+Then the premise went too: the briefing is a *compaction*, rewritten rather
+than appended to, so it does not grow with the calendar at all. What this
+record called the disease was a symptom of bad rewriting.
+
+**Then the loud message.** "What the hell the user will do with the LOUD
+message?" -- nothing, which is the answer. The user cannot act on a line count
+mid-task, and the fix is append-only, lossless and squarely the agent's job.
+The `systemMessage` this record added is gone; only the 2000-line backstop
+still reaches a person, and it says the file has gone wrong rather than that it
+is long.
+
+**What survives is the principle, not the mechanism.** Nothing may be cut in
+silence. That was this record's real finding, it was correct, and ADR-0066
+keeps it -- enforced in the one place a cut still happens.

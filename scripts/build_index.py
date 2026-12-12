@@ -19,7 +19,10 @@ HEADER = f"""# Ledger index
 
 {MARKER}. Do not edit by hand.
 
-Read `00-PROJECT-STATE.md` first; this is the map, not the briefing.
+Read `00-PROJECT-STATE.md` first; this is the map, not the briefing. The
+briefing is the introduction and says what is true now; these are the
+chapters, and **By subject** at the end is the index -- look a topic up there
+rather than reading the tables in order.
 """
 
 
@@ -42,6 +45,12 @@ def cell(text):
     return str(text).replace("|", "\\|").replace("\n", " ").strip()
 
 
+def _scalar(fm, key):
+    """A frontmatter scalar, or "" where it is absent or an explicit null."""
+    value = (fm.get(key) or "").strip()
+    return "" if value in ("null", "~") else value
+
+
 def section(kind, heading, note):
     rows = []
     for p in L.records(kind):
@@ -50,8 +59,16 @@ def section(kind, heading, note):
         status = fm.get("status", "?")
         date = fm.get("date", "")
         extra = ""
-        if fm.get("superseded_by") not in (None, "", "null"):
+        if _scalar(fm, "superseded_by"):
             extra = f" -> superseded by {fm['superseded_by']}"
+        # Spelled out in the status column rather than left to the reader of
+        # the record: a rejection that was later adopted is the single most
+        # misleading row in this table if it reads simply "rejected".
+        if _scalar(fm, "reversed_by"):
+            extra = f" -> REVERSED by {fm['reversed_by']}"
+        reverses = L.id_list(fm.get("reverses"))
+        if reverses:
+            extra += f" (reverses {', '.join(reverses)})"
         rel = _relative(p)
         rows.append(f"| [{cell(rid)}]({rel}) | {cell(L.title_of(p))} | "
                     f"{cell(status + extra)} | {cell(date)} |")
@@ -61,6 +78,87 @@ def section(kind, heading, note):
         f"\n## {heading}\n\n{note}\n\n"
         "| ID | Title | Status | Date |\n|---|---|---|---|\n" + "\n".join(rows) + "\n"
     )
+
+
+def _all_records():
+    """Every record, in id order, with its frontmatter read once."""
+    out = []
+    for kind in L.KIND_KEY:
+        for path in L.records(kind):
+            fm = L.frontmatter(path)
+            out.append((fm.get("id", path.stem), path, fm))
+    return sorted(out, key=lambda row: row[0])
+
+
+def subject_index():
+    """The part that makes this an index rather than a table of contents.
+
+    Every record already carried `tags` and nothing had ever read them, so
+    finding every record touching "hooks" or "git" meant grepping. A book's
+    index is the thing you actually use; its table of contents is the thing
+    you skim once.
+    """
+    by_tag = {}
+    untagged = []
+    for rid, path, fm in _all_records():
+        tags = [t.lower() for t in L.id_list(fm.get("tags"))]
+        if not tags:
+            untagged.append((rid, path))
+            continue
+        for tag in tags:
+            by_tag.setdefault(tag, []).append((rid, path))
+
+    if not by_tag and not untagged:
+        return ""
+
+    out = ["\n## By subject\n",
+           "Every record that touches each topic, from its `tags`.\n"]
+    for tag in sorted(by_tag):
+        links = ", ".join(f"[{cell(rid)}]({_relative(path)})"
+                          for rid, path in by_tag[tag])
+        out.append(f"- **{cell(tag)}** — {links}")
+    if untagged:
+        links = ", ".join(f"[{cell(rid)}]({_relative(path)})"
+                          for rid, path in untagged)
+        out.append(
+            f"\n_Not indexed, because they carry no tags: {links}._\n"
+            "Tag them and regenerate, or they are reachable only by reading "
+            "the tables above."
+        )
+    return "\n".join(out) + "\n"
+
+
+def cited_by():
+    """Which records point at each record -- the links read backwards.
+
+    `related`, `supersedes` and `reverses` all run one way, so "what depends
+    on ADR-0005?" was a grep. Asked the other way round it is the question
+    that matters before touching a decision: who has already built on this.
+    """
+    inbound = {}
+    for rid, _path, fm in _all_records():
+        for key in ("related", "supersedes", "reverses"):
+            for target in L.id_list(fm.get(key)):
+                inbound.setdefault(target, set()).add(rid)
+        for key in ("superseded_by", "reversed_by", "diverts_from"):
+            target = _scalar(fm, key)
+            if target:
+                inbound.setdefault(target, set()).add(rid)
+
+    known = {rid: path for rid, path, _fm in _all_records()}
+    rows = []
+    for target in sorted(inbound):
+        if target not in known:
+            continue
+        citers = ", ".join(sorted(inbound[target]))
+        rows.append(f"| [{cell(target)}]({_relative(known[target])}) | "
+                    f"{cell(citers)} |")
+    if not rows:
+        return ""
+    return ("\n## Cited by\n\n"
+            "Read this before changing or superseding a record: these are the "
+            "records that already lean on it.\n\n"
+            "| Record | Cited by |\n|---|---|\n" + "\n".join(rows) + "\n")
 
 
 def main():
@@ -93,10 +191,14 @@ def main():
         section(
             "rej",
             "Rejections",
-            "Settled arguments. **Read these before proposing anything new.**",
+            "Settled arguments. **Read these before proposing anything new.** "
+            "A row marked REVERSED is not settled against: it was rejected and "
+            "then adopted, and the decision that did it is named.",
         )
     )
     out.append(section("cr", "Change requests", "Scope changes and their impact."))
+    out.append(subject_index())
+    out.append(cited_by())
     # `target`, not the default location. Writing to `ledger_dir()/INDEX.md`
     # checked the marker on the configured file and then wrote over whatever
     # sat at the default path -- which destroyed a hand-written INDEX.md in

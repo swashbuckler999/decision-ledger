@@ -21,9 +21,25 @@ from pathlib import Path
 
 CONFIG_NAME = ".ledger.json"
 
-# Default briefing length. A project raises it in `.ledger.json`, because the
-# right number is the project's to pick, not ours -- see ADR-0064.
-STATE_MAX_LINES = 150
+# There is no default briefing length any more. The briefing is a compaction
+# of what is currently true, rewritten rather than appended to, so its natural
+# size follows the project's complexity and not the calendar: a ten-year
+# project with three things in flight has a short one. A line count was a
+# crude stand-in for "is this still a briefing", which it cannot measure, and
+# it truncated in silence. See ADR-0066, which supersedes the cap half of
+# ADR-0064 and ADR-0005.
+#
+# What remains is a backstop: a briefing this long is not a long briefing, it
+# is a file that has gone wrong, and injecting it would cost every session of
+# the project real money. A project that wants a hard limit sets
+# `state_max_lines` itself.
+RUNAWAY_STATE_LINES = 2000
+
+# The status a rejection carries once the project has gone and done the thing
+# it rejected. Not an edit to the rejection -- its reasoning stays exactly as
+# it was argued -- but a flag that stops the briefing asserting it still
+# stands. See ADR-0065.
+REVERSED = "reversed"
 
 # Every path the ledger knows about, relative to the project root. A project
 # overrides any subset of these in .ledger.json; the rest keep these defaults.
@@ -163,32 +179,66 @@ def config(payload=None):
 
 
 def state_max_lines(payload=None):
-    """How many briefing lines this project injects into a session.
+    """A hard briefing limit this project asked for, or None for no limit.
 
-    One number, read from `.ledger.json`, used by the injector and by the
-    Stop gate alike. There were two for a while -- 150 in the advice the gate
-    printed, 160 in the code that actually cut the file -- so a briefing could
-    sit inside the limit it had been told about and still lose its last ten
-    lines. A limit nobody can state exactly is not a limit.
+    Unset -- the normal case -- means the whole briefing is injected. Nothing
+    is cut, so nothing can be cut in silence.
 
-    Why it is settable at all: the briefing is injected verbatim into every
-    session, so each line is a cost paid forever, and a cap is the only thing
-    that keeps the entry point from becoming the history. But a fixed number
-    is wrong one project later. The owner of a large project sets their own
-    and can see in this file what they are paying.
-
-    An unusable value reads as absent, like the rest of the config. `True` is
-    an int in Python and would mean a one-line briefing, so it is excluded by
-    name.
+    It stays configurable for the project that genuinely wants a ceiling, on
+    a shared repository or a tight context budget. An unusable value reads as
+    absent, like the rest of the config; `True` is an int in Python and would
+    mean a one-line briefing, so it is excluded by name.
     """
     value = config(payload).get("state_max_lines")
     if isinstance(value, bool):
-        return STATE_MAX_LINES
+        return None
     if isinstance(value, str) and value.strip().isdigit():
         value = int(value)
     if isinstance(value, int) and value > 0:
         return value
-    return STATE_MAX_LINES
+    return None
+
+
+def state_line_budget(payload=None):
+    """(limit, chosen) -- how many briefing lines are injected, and by whom.
+
+    `chosen` is True when the project set the number, which is what decides
+    who hears about a cut: a project that asked for a ceiling does not need
+    telling it works, while the backstop firing means the file has gone wrong
+    and somebody should know.
+    """
+    asked = state_max_lines(payload)
+    if asked is not None:
+        return asked, True
+    return RUNAWAY_STATE_LINES, False
+
+
+def id_list(value):
+    """Ids out of a flat frontmatter list: `[ADR-0001, REJ-0002]`.
+
+    `frontmatter()` is deliberately flat -- one `key: value` per line -- so a
+    list arrives as the literal text between its brackets. Parsing it in one
+    place means `reverses`, `supersedes`, `related` and `tags` are all read
+    the same way instead of each caller inventing a split.
+    """
+    if not value:
+        return []
+    text = str(value).strip()
+    if text in ("null", "~", "[]", "[ ]"):
+        return []
+    return [part.strip().strip("'\"")
+            for part in text.strip("[]").split(",") if part.strip()]
+
+
+def is_reversed(path):
+    """True once a rejection has been overturned by a decision.
+
+    Until this existed there was no status that could say so, and the briefing
+    injected every rejection regardless -- so the session after a reversal was
+    told not to propose the thing the project had just adopted, and would cite
+    the rejection to prove it. See ADR-0065.
+    """
+    return frontmatter(path).get("status", "").strip().lower() == REVERSED
 
 
 def count_lines(path):

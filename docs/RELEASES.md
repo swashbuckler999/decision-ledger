@@ -119,23 +119,45 @@ released by the upgrade.
   detect or announce that — there is no code of ours running in that session
   to do it. The first session after an install says so in one line.
   See [ADR-0063](project-memory/decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md).
-- **The briefing is never cut without telling you.** Only the first 160 lines
-  of `00-PROJECT-STATE.md` ever reached a session, and nothing said so — not
-  to you, not to the agent reading it. Two numbers disagreed, too: the Stop
-  hook advised keeping the file under 150 lines while the injector cut at 160,
-  so a briefing could obey the stated limit and still lose its last ten lines.
-  There is now one limit, **150 lines by default and yours to change** with
-  `"state_max_lines"` in `.ledger.json`. Go over it and both hooks say how
-  long the file is and how many lines reached nobody — and name the two ways
-  out: move what has become history into a record, or raise the limit and pay
-  the tokens. Neither offers to delete the overflow. The end of that file is
-  usually where the pointers live, so a silent cut takes the signposts and
-  leaves the description.
-  See [ADR-0064](project-memory/decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md).
+- **The briefing has no line limit, and is never cut without saying so.**
+  Only the first 160 lines of `00-PROJECT-STATE.md` ever reached a session,
+  and nothing said so — not to you, not to the agent reading it. Two numbers
+  disagreed, too: the Stop hook advised keeping the file under 150 while the
+  injector cut at 160, so a briefing could obey the stated limit and still
+  lose its last ten lines. **Both numbers are gone.** The briefing is a
+  compaction of what is true now — rewritten, not appended to — so its size
+  follows how much is in flight rather than how old the project is: a big
+  project legitimately has a big briefing. Set `"state_max_lines"` in
+  `.ledger.json` if you want a hard ceiling; otherwise only a 2000-line
+  backstop applies, and that one means the file has gone wrong rather than
+  that it is long. Wherever a cut does happen it is announced, and fixing it
+  is the agent's work at wrap-up rather than a question put to you.
+  See [ADR-0066](project-memory/decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md).
+- **A rejection the project later adopts no longer argues against itself.**
+  Rejections were injected into every session under "do not re-propose these"
+  with **no status filter at all**, and nothing in the format could record
+  that one had been overturned. So the first session after a reversal would be
+  told not to propose the very thing the project had just decided to do — and
+  handed a record id to cite for it. A reversal is now two linked statements:
+  the decision declares `reverses`, the rejection takes `status: reversed`
+  with `reversed_by`, and **not a word of the original argument is edited**.
+  The briefing lists those separately as *argued both ways*, so a new session
+  neither cites them as objections nor re-rejects the idea, and the Stop hook
+  reports a reversal with only one half written.
+  See [ADR-0065](project-memory/decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md).
+- **`INDEX.md` is now an index, not just a table of contents.** It gains **By
+  subject** — every topic with every record that touches it, built from the
+  `tags` your records already carried and that nothing had ever read — and
+  **Cited by**, the links read backwards, so you can see what already leans on
+  a decision before you change it. Both generated; neither is ever
+  hand-maintained.
+  See [ADR-0067](project-memory/decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md).
 
 Nothing in your ledger changes, and nothing is migrated. A `.ledger.json`
-written by an older version keeps working: the three new keys are additions,
-and their absence reads exactly as it did before.
+written by an older version keeps working: the new keys are additions, and
+their absence reads exactly as it did before. Records written by an older
+version keep working too — no `reverses` or `reversed_by` reads as "never
+reversed", which is correct for all of them.
 
 ## 0.1.2
 

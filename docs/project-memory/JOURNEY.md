@@ -1308,3 +1308,101 @@ over the limit was quietly halved. In all three the system looked exactly as
 it does when working. That is the failure class this project now treats as the
 most serious, and the test for a fix is no longer "does it behave correctly"
 but "could anyone tell if it did not".
+
+## 2026-12-13 — the cap was wrong twice, and the index was never an index
+
+The 150-line briefing cap was fixed on 12 December and removed on 13 December.
+Worth recording in full, because the second day undid most of the first and the
+user drove both.
+
+**Round one** made the cap configurable and made truncation loud (ADR-0064).
+That found a real defect — the file was being cut at 160 lines with no notice
+to anyone, while two constants disagreed about the limit — and shipped a
+"loud" message to the user on every session the briefing was cut.
+
+**The user's reply killed the message:**
+
+> First tell me - what the hell the user will do with the LOUD message?
+> Someone is working on a critical project and we started asking - our
+> briefing is not enough - what to do? Anyone will be irritated!!!
+
+There is no good answer. The user cannot act on a line count mid-task, and the
+fix — moving a section that has become history into a record — is append-only,
+lossless, and squarely the job of the agent that is already in the loop. The
+defect had been "nobody knew"; the fix had been to tell *everybody*, including
+the one person who could do nothing about it. Only the agent needs to know, and
+then it should just do it.
+
+**Round two killed the number.** The remaining defence of a cap was that
+without one the briefing accretes: every session appends a paragraph, nobody
+removes one, and in a year it is a changelog with a status header. The user
+rejected the premise:
+
+> Briefing doesn't mean keep appending of whatever is happening - that is not
+> briefing. Briefing can rewrite few parts which has been written, right? This
+> whole will work like Claude use the compact in their sessions, right?
+
+Correct, and it dissolves the argument. A file regenerated from what is
+currently true does not grow with the calendar — its size tracks how much is in
+flight. A ten-year project with three open threads has a short briefing; a
+genuinely large project legitimately has a long one. This repository's 202
+lines in three weeks was bad rewriting, not a missing ceiling: compacting a
+bullet per defect down to "three defects of one kind, see ADR-0057/0061/0064"
+cost one sentence and lost nothing. The cap eventually forced that, a week
+late and by accident.
+
+The honest admission on cost: 1500 lines is about 24k tokens, and the real
+comparison is against an agent reading six records to orient itself — often
+more expensive and far less reliable. A weak argument had been presented as a
+strong one.
+
+**Rejected, and why:** raising the default to 300 (fixes this repo, leaves the
+defect — a 400-line briefing would be cut just as silently, and that project
+has the most to lose); dropping the cap *and* the backstop (a 2000-line
+briefing is not a long briefing, it is a file that has gone wrong, and it costs
+every session of that project real money); detecting degeneration from the
+prose — dated headings, past tense (cheap, tempting, and a false accusation is
+worse than silence). **Deferred rather than refused:** proportionality — scale
+the expectation to the record count and docs volume — and growth-without-
+removal detection, for which the data already exists since ADR-0050 snapshots
+the briefing every session. Both are probably right; both would be invented
+formulas today.
+
+**Then the user asked two questions nobody had considered.**
+
+> we need to have a proper note and marking and documentation when a rejection
+> has been pulled and put into mainstream - which is no more a rejected
+> thought.
+
+Checked before answering, and it was worse than suspected. `session_start.py`
+injected rejections under "**Settled rejections — do not re-propose these**"
+with no status filter at all — decisions filtered `superseded` out, rejections
+filtered nothing — and no vocabulary existed anywhere that could say a
+rejection had been overturned. So the day a project reversed a rejection, every
+later session would be told not to propose the thing the project had just
+adopted, with a record id to cite as proof. The ledger would state the opposite
+of the truth, confidently, and the machinery that made it convincing is the
+machinery this plugin exists to provide. ADR-0065.
+
+> Also that leads to a question about maintaining a proper index as well, like
+> we see in books.
+
+Also real. `INDEX.md` was three tables in id order — a table of contents. Every
+record carried `tags` and `build_index.py` referenced them **zero** times, so
+finding every record touching "hooks" meant grepping; and every relational
+field ran one way, so "what already leans on ADR-0005?" was a grep too, despite
+being the question that matters most before changing a decision. ADR-0067 adds
+**By subject** and **Cited by**, both from data that was already on disk.
+
+**What the three days actually produced** is a shape rather than a number: the
+briefing is the introduction and says what is true now, the records are the
+chapters, `INDEX.md` carries the contents and the index. An introduction is
+judged by whether it points at everything, not by its length — which is why the
+cap could go.
+
+And a fourth instance of the one bug this project now watches for. ADR-0057
+(a project with notes got silence), ADR-0061 (a file with no state stayed
+live), ADR-0064 (a briefing over the limit was quietly halved) and ADR-0065 (a
+reversed rejection stayed asserted) are the same failure at four altitudes.
+Nothing crashed. Nothing was logged. The system stated an untruth because no
+field existed in which the truth could be written.

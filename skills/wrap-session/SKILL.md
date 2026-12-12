@@ -101,10 +101,16 @@ positives — rewording a line may flag it — so read what it reports rather th
 acting on the exit code alone.
 
 Then rewrite the file so it describes reality now — what is done, in progress,
-blocked, and next. Keep it under the cap -- 150 lines, or `"state_max_lines"`
-in `.ledger.json` where the project has raised it -- by moving detail out into
-records and leaving pointers, never by deleting. Over the cap the tail of the
-file reaches no session, and the hooks will say so.
+blocked, and next. **Rewrite it, do not append to it** -- it is a compaction
+of what is currently true, the same move as compacting a conversation. A
+paragraph that has become history goes into a record or `JOURNEY.md` and is
+replaced here by a pointer; it is never simply deleted, and the orphan guard
+will fail the session if it is.
+
+There is no line limit to squeeze into. Judge it by shape: is every claim in
+here either current, or a pointer to the record that holds it? If the hooks
+report the briefing was cut, do that rewrite now rather than raising the
+limit.
 
 If the state file was written by someone else and uses different sections,
 keep their structure. Update the content within it; do not convert it to this

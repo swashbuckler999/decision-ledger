@@ -34,11 +34,15 @@ have already been tried and have already failed.
 
 ## Read in this order
 
-1. `docs/project-memory/00-PROJECT-STATE.md` — current truth, capped at 150
-   lines. If this file is missing or stale, say so plainly rather than inferring
-   the state from code.
-2. `docs/project-memory/INDEX.md` — the generated map of every record. If it is
-   absent or out of date, regenerate it: `python "<plugin root>/scripts/build_index.py" --project "<project root>"`
+1. `docs/project-memory/00-PROJECT-STATE.md` — current truth, a compaction of
+   what is in flight now. If this file is missing or stale, say so plainly
+   rather than inferring the state from code.
+2. `docs/project-memory/INDEX.md` — the generated map. Its tables are the
+   contents; **By subject** at the end is the index, so look a topic up there
+   instead of reading the tables through. **Cited by** says which records
+   already lean on a given one — read it before proposing a change to any
+   decision. If the index is absent or out of date, regenerate it:
+   `python "<plugin root>/scripts/build_index.py" --project "<project root>"`
 3. **`docs/project-memory/CONSTRAINTS.md`** — the environment and access rules
    that bind the work. Short, and the cheapest file in the ledger to read: each
    entry is something that would otherwise cost an hour to rediscover. If the
@@ -66,7 +70,11 @@ longer report:
 - **Where it stands** — two or three sentences from the state file
 - **What is settled** — the accepted decisions that constrain the work ahead
 - **What is closed** — rejections relevant to this area, each one line, so the
-  user can see you will not re-propose them
+  user can see you will not re-propose them. A rejection with `status:
+  reversed` is **not** closed: it was rejected and then adopted anyway, so
+  report it as settled *for* rather than against, naming the decision in its
+  `reversed_by`. Citing one as an objection is the worst available answer —
+  it argues against what the project already does.
 - **What is open** — unresolved questions and anything marked unverified
 - **Next step** — what the state file says comes next
 - **What the ledger does not cover** — leave this out when there is nothing to
@@ -83,5 +91,7 @@ longer report:
   the user will act on it.
 - Distinguish what the ledger records from what you inferred by reading code.
   Label inferences as inferences.
-- If a rejection's re-evaluation trigger appears to have fired, flag it. That is
+- If a rejection's re-evaluation trigger appears to have fired, flag it — do
+  not act on it. Reversing one is a decision with its own record and its own
+  two-sided link; see the `decision-ledger` skill. That is
   the one case where raising a settled idea again is correct.

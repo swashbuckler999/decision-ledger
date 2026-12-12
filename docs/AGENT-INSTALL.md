@@ -180,10 +180,10 @@ It is the file a future
 session with no memory reads first, and the plugin's one promise depends on it
 existing.
 
-Keep it under 150 lines -- that is how much of it a session is given, and a
-project raises the limit with `"state_max_lines"` in `.ledger.json` if it
-genuinely needs more. Include: what the project is, current status, what is in
-progress, what is blocked, the next concrete step, and open questions.
+There is no line limit, but it is a briefing and not a log: it carries what is
+true now plus pointers to the records holding the detail, and it is rewritten
+rather than appended to. Include: what the project is, current status, what is
+in progress, what is blocked, the next concrete step, and open questions.
 
 Write it from what you can **verify** — the code, the README, the user's own
 answers. Do not infer the project's state and present the inference as fact. If

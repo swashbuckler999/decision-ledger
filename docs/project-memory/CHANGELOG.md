@@ -134,3 +134,15 @@ carries the reasoning.
 - 2026-12-12 Added: `"state_max_lines"` in `.ledger.json` - the briefing limit is the project's, defaulting to 150 (ADR-0064)
 - 2026-12-12 This repo set its own limit to 200: its briefing was 177 lines, 17 of them reaching no session for two days (ADR-0064)
 - 2026-12-12 ADR-0005 amended by ADR-0064 - the cap stands, the number is no longer ours and the cut is no longer silent
+- 2026-12-13 **ADR-0065** Reversing a rejection is two linked statements - `docs/project-memory/decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md`
+- 2026-12-13 **ADR-0066** The briefing is a compaction, so it has no line limit - `docs/project-memory/decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md`
+- 2026-12-13 **ADR-0067** An index by subject, and the links read backwards - `docs/project-memory/decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md`
+- 2026-12-13 **ADR-0065** Reversing a rejection is two linked statements - `docs/project-memory/decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md`
+- 2026-12-13 Fixed: the briefing injected every rejection with no status filter, so after a reversal it told sessions not to propose what the project had just adopted (ADR-0065)
+- 2026-12-13 Added: `reverses` / `reversed_by` / `status: reversed`, an "argued both ways" briefing section, and a Stop-gate check that both halves of a reversal exist (ADR-0065)
+- 2026-12-13 **ADR-0066** The briefing is a compaction, so it has no line limit - `docs/project-memory/decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md`
+- 2026-12-13 Removed: the briefing line cap. A compaction does not grow with the calendar; `state_max_lines` is now opt-in and a 2000-line backstop replaces the default (ADR-0066)
+- 2026-12-13 Removed: the user-facing truncation message. Nothing the user could act on; the rewrite is the agent's work at wrap-up (ADR-0066)
+- 2026-12-13 **ADR-0067** An index by subject, and the links read backwards - `docs/project-memory/decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md`
+- 2026-12-13 Added: INDEX.md gains "By subject" from tags that nothing had ever read, and "Cited by" from the relational fields reversed (ADR-0067)
+- 2026-12-13 ADR-0064 superseded by ADR-0066 after one day; ADR-0005's cap amended away, its hand-maintained decision intact

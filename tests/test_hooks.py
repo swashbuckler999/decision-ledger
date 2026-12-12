@@ -1273,171 +1273,364 @@ def _long_briefing(d, lines):
         body, encoding="utf-8")
 
 
-def test_a_briefing_over_the_cap_is_never_cut_in_silence():
-    """The briefing was cut at a fixed number with no notice to anyone.
+def _msg(stdout):
+    return (as_json(stdout) or {}).get(
+        "hookSpecificOutput", {}).get("systemMessage", "")
 
-    Nothing in the plugin said a word when the file was longer than what a
-    session is given: the agent could not tell it was reading part of a
-    briefing, and the user was never told that the end of their file -- the
-    pointers, the open questions, the next step -- reaches no session. The
-    content is not lost, every record is still on disk; what is lost is the
-    signposting a cold start runs on, which is the briefing's only job.
 
-    This repository's own briefing was 177 lines against a 160-line injection
-    limit for two days. Nothing noticed, which is how the defect was found.
+def test_the_whole_briefing_is_injected_unless_a_limit_was_asked_for():
+    """There is no default cap any more, and that is the fix.
+
+    The briefing is a compaction of what is currently true, rewritten rather
+    than appended to, so its size follows the project's complexity and not
+    the calendar. A fixed line count was a stand-in for "is this still a
+    briefing", which it cannot measure, and the measurement it did make was
+    applied by cutting the file in silence. The user's objection, in their
+    words: "If a project is very big - the briefing can be of 1500 lines."
+    See ADR-0066.
     """
-    print("\nAn over-long briefing says so")
+    print("\nNo cap unless the project asks")
     d = make_repo()
     try:
-        _long_briefing(d, 190)
+        _long_briefing(d, 900)
         out, _e, _c = run_hook("session_start.py",
                                {"cwd": str(d), "hook_event_name": "SessionStart"})
         ctx = context_of(out)
-        msg = (as_json(out) or {}).get(
-            "hookSpecificOutput", {}).get("systemMessage", "")
-        check("still injects what fits", "line 001" in ctx)
-        check("cuts at the cap", "line 150" in ctx and "line 151" not in ctx)
-        check("says the briefing is cut", "cut off" in ctx, ctx[:200])
-        check("counts the whole file", "190 lines" in ctx)
-        check("names the first missing line", "151-190" in ctx)
-        check("offers the raise", "state_max_lines" in ctx)
-        check("suggests a round number above it", '"state_max_lines": 200' in ctx)
-        check("offers the split instead", "history belongs in a numbered record"
-              in ctx.lower())
-        check("forbids trimming it to fit", "Do not rewrite or trim" in ctx)
-        check("reaches the user, not only the agent", "190 lines" in msg, msg[:160])
-        check("tells the user how many are unread", "40 line(s)" in msg)
+        check("injects the first line", "line 001" in ctx)
+        check("injects the last line of a 900-line briefing", "line 900" in ctx)
+        check("says nothing about length", "cut off" not in ctx)
+        check("and nothing to the user", not _msg(out), _msg(out)[:120])
 
-        # And the same file inside the cap says nothing at all.
-        _long_briefing(d, 120)
+        # The backstop is not a style rule: it is the point at which the file
+        # has gone wrong, and that one *is* worth a person's attention.
+        src = (SCRIPTS / "_ledger.py").read_text(encoding="utf-8")
+        backstop = int(re.search(r"^RUNAWAY_STATE_LINES = (\d+)", src, re.M).group(1))
+        check("the backstop is far above any real briefing", backstop >= 1000,
+              str(backstop))
+        _long_briefing(d, backstop + 40)
         out, _e, _c = run_hook("session_start.py",
                                {"cwd": str(d), "hook_event_name": "SessionStart"})
-        quiet = context_of(out)
-        qmsg = (as_json(out) or {}).get(
-            "hookSpecificOutput", {}).get("systemMessage", "")
-        check("silent when the briefing fits", "cut off" not in quiet)
-        check("no message when it fits", not qmsg, qmsg[:120])
-        check("injects all of it", "line 120" in quiet)
+        ctx, msg = context_of(out), _msg(out)
+        check("the backstop truncates", f"line {backstop:03d}" in ctx
+              and f"line {backstop + 1:03d}" not in ctx)
+        check("and says so to the agent", "cut off" in ctx)
+        check("and to the user, because the file has gone wrong",
+              "gone wrong" in msg, msg[:160])
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
 
-def test_the_project_sets_its_own_briefing_limit():
-    """A fixed 150 is wrong one project later.
+def test_a_cut_briefing_always_says_so_and_never_asks_the_user():
+    """Truncation is never silent, and never the user's problem.
 
-    The user's objection, in their words: "for a long long session on a
-    project which is essentially a bigger project can't easily have a 150
-    lines briefing squeeze into it." They are right about the symptom. The
-    answer is not a bigger fixed number -- the briefing is injected verbatim
-    into every session, so every line is a cost paid forever -- but a number
-    the project picks and can see in its own config file. See ADR-0064.
+    Two separate rules. Cutting without a word is the original defect: an
+    agent handed part of a briefing cannot tell, and the end of that file is
+    where the pointers live, so the cut takes the signposts and leaves the
+    description. But telling the *user* was a nag with no action attached --
+    "what the hell the user will do with the LOUD message?" -- because moving
+    a section that has become history into a record is append-only, lossless,
+    and needs nobody's permission. So the agent is told, and does it.
     """
-    print("\nThe cap is the project's to set")
+    print("\nA cut is announced to the agent, not escalated")
     d = make_repo()
     try:
         _long_briefing(d, 190)
         (d / ".ledger.json").write_text(
-            json.dumps({"state_max_lines": 300}), encoding="utf-8")
+            json.dumps({"state_max_lines": 150}), encoding="utf-8")
         out, _e, _c = run_hook("session_start.py",
                                {"cwd": str(d), "hook_event_name": "SessionStart"})
-        ctx = context_of(out)
-        msg = (as_json(out) or {}).get(
-            "hookSpecificOutput", {}).get("systemMessage", "")
-        check("honours a raised limit", "line 190" in ctx)
-        check("and then has nothing to warn about", "cut off" not in ctx)
-        check("and says nothing to the user", not msg, msg[:120])
+        ctx, msg = context_of(out), _msg(out)
+        check("cuts at the limit the project asked for",
+              "line 150" in ctx and "line 151" not in ctx)
+        check("says the briefing is cut", "cut off" in ctx, ctx[:200])
+        check("counts the whole file", "190 lines" in ctx)
+        check("names the missing range", "151-190" in ctx)
+        check("tells the agent it is theirs to fix", "yours to fix" in ctx)
+        check("names the rewrite, not a raised limit",
+              "compaction of what is true now" in ctx)
+        check("orders the move before the removal", "FIRST" in ctx)
+        check("forbids raising the limit instead",
+              "do not raise `state_max_lines`" in ctx)
+        check("forbids deleting the overflow", "Do not trim it by deleting" in ctx)
+        check("does not interrupt the user", not msg, msg[:160])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
-        # Lowered, the same file is cut at the project's number, not ours.
+
+def test_a_configured_limit_is_honoured_and_a_broken_one_ignored():
+    """The ceiling stays available for a project that wants one.
+
+    Unset means no limit. A bad value reads as absent, like the rest of the
+    config -- and absent now means "inject it all", so a typo can no longer
+    quietly change where the file is cut.
+    """
+    print("\nA limit the project asked for")
+    d = make_repo()
+    try:
+        _long_briefing(d, 190)
         (d / ".ledger.json").write_text(
             json.dumps({"state_max_lines": 60}), encoding="utf-8")
         out, _e, _c = run_hook("session_start.py",
                                {"cwd": str(d), "hook_event_name": "SessionStart"})
         ctx = context_of(out)
-        check("honours a lowered limit", "line 060" in ctx and "line 061" not in ctx)
-        check("reports against the project's number", "first 60" in ctx, ctx[:300])
+        check("honours the number", "line 060" in ctx and "line 061" not in ctx)
+        check("reports against it", "first 60" in ctx, ctx[:300])
 
-        # A value that cannot be used reads as absent, like the rest of the
-        # config: a typo in a config file must not change where the file is cut
-        # without saying so, and must never stop a session.
         for bad in (0, -5, True, "lots", None, [160]):
             (d / ".ledger.json").write_text(
                 json.dumps({"state_max_lines": bad}), encoding="utf-8")
             out, _e, c = run_hook("session_start.py",
                                   {"cwd": str(d), "hook_event_name": "SessionStart"})
             ctx = context_of(out)
-            check(f"unusable limit {bad!r} falls back to the default",
-                  c == 0 and "line 150" in ctx and "line 151" not in ctx, ctx[:120])
+            check(f"unusable limit {bad!r} means no limit",
+                  c == 0 and "line 190" in ctx and "cut off" not in ctx, ctx[:120])
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
 
-def test_the_stop_gate_catches_a_briefing_that_grew_this_session():
-    """The start-of-session notice is a turn too early to see this.
+def test_the_stop_gate_speaks_only_when_lines_are_actually_lost():
+    """Length on its own is no longer a finding.
 
-    A session that adds to the briefing had already read it, so the only
-    place the growth can be caught is at the end. ADR-0003: a rule that
-    depends on an agent remembering a sentence is the kind that fails -- and
-    this defect happened exactly that way, to this project, while the project
-    was being written.
+    It used to warn against a fixed number, which meant nagging a big project
+    for being big. It now fires only where a session is genuinely not being
+    given part of the file -- and at the end of a session as well as the
+    start, because that is where the briefing grows: a session that lengthened
+    it had already read it. ADR-0003.
     """
-    print("\nThe Stop gate sees the briefing grow")
+    print("\nThe Stop gate on a briefing that lost lines")
     d = make_repo()
     try:
         commit_all(d)
         payload = {"cwd": str(d), "hook_event_name": "Stop"}
         run_hook("session_start.py", {**payload, "hook_event_name": "SessionStart"})
 
+        # Long, but nothing is being lost: silence.
+        _long_briefing(d, 600)
+        out, _e, _c = run_hook("stop_gate.py", payload)
+        check("a long briefing alone is not a finding",
+              "reach a session" not in context_of(out))
+
+        (d / ".ledger.json").write_text(
+            json.dumps({"state_max_lines": 150}), encoding="utf-8")
         _long_briefing(d, 175)
         out, _e, _c = run_hook("stop_gate.py", payload)
         ctx = context_of(out)
-        check("warns at the end of the session", "grown past" in ctx, ctx[:200])
+        check("warns once lines are lost", "reach a session" in ctx, ctx[:200])
         check("counts the file", "175 lines" in ctx)
         check("counts what nobody reads", "25 line(s)" in ctx)
-        check("names the raise", '"state_max_lines": 200' in ctx)
-        check("names the split", "numbered record" in ctx)
+        check("tells the agent to rewrite, now", "yours to fix now" in ctx)
+        check("forbids raising the limit instead",
+              "do not raise `state_max_lines`" in ctx)
         check("forbids deleting the overflow", "Do not delete the overflow" in ctx)
 
-        # Once per situation, not once per turn.
         out, _e, _c = run_hook("stop_gate.py", payload)
-        check("does not repeat on the next turn", "grown past" not in context_of(out))
+        check("does not repeat on the next turn",
+              "reach a session" not in context_of(out))
 
-        # Grown again is a new situation, and says so again.
         _long_briefing(d, 220)
         out, _e, _c = run_hook("stop_gate.py", payload)
         check("speaks again when it grows further",
-              "grown past" in context_of(out))
+              "reach a session" in context_of(out))
 
-        # Back inside the cap and the gate has nothing to say.
         _long_briefing(d, 40)
         out, _e, _c = run_hook("stop_gate.py", payload)
-        check("quiet once it fits", "grown past" not in context_of(out))
+        check("quiet once it fits", "reach a session" not in context_of(out))
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
 
-def test_one_number_governs_the_cap_everywhere():
-    """There were two, and they disagreed.
+def test_one_budget_governs_the_briefing_everywhere():
+    """There were two constants, and they disagreed.
 
     `STATE_MAX_LINES = 150` was what the Stop gate told people to keep the
     file under; `MAX_STATE_LINES = 160` in the injector was where it was
-    actually cut. A briefing could sit inside the limit it had been told
-    about and still lose its last ten lines. A limit nobody can state
-    exactly is not a limit.
+    actually cut. A briefing could sit inside the limit it had been told about
+    and still lose its last ten lines. Both are gone: one function answers
+    the question, and it also says who chose the number.
     """
-    print("\nOne cap, not two")
+    print("\nOne budget, not two constants")
     start = (SCRIPTS / "session_start.py").read_text(encoding="utf-8")
     gate = (SCRIPTS / "stop_gate.py").read_text(encoding="utf-8")
     shared = (SCRIPTS / "_ledger.py").read_text(encoding="utf-8")
-    check("the second constant is gone",
-          "MAX_STATE_LINES" not in start)
-    check("the injector asks the project",
-          "L.state_max_lines(payload)" in start)
-    check("the gate asks the project",
-          "L.state_max_lines(payload)" in gate)
-    check("the gate quotes no number of its own",
-          "L.STATE_MAX_LINES" not in gate)
-    check("one default, in one place",
-          shared.count("STATE_MAX_LINES = 150") == 1)
+    check("the injector's own constant is gone", "MAX_STATE_LINES" not in start)
+    check("the old default is gone", "STATE_MAX_LINES = 150" not in shared)
+    check("the injector asks for the budget",
+          "L.state_line_budget(payload)" in start)
+    check("the gate asks for the same budget",
+          "L.state_line_budget(payload)" in gate)
+    check("neither quotes a number of its own",
+          "L.STATE_MAX_LINES" not in gate and "L.STATE_MAX_LINES" not in start)
+    check("one backstop, in one place",
+          shared.count("RUNAWAY_STATE_LINES = ") == 1)
+
+
+def _reverse(d, rej_id, adr_id):
+    """Write a rejection and the decision that overturns it, both halves."""
+    lm = d / "docs" / "project-memory"
+    (lm / "rejections" / f"{rej_id}-use-a-queue.md").write_text(
+        f"---\nid: {rej_id}\ntype: rejection\ntitle: Use a queue\n"
+        f"status: reversed\nreversed_by: {adr_id}\nrelated: []\ntags: [infra]\n"
+        f"---\n\n# {rej_id}: Use a queue\n", encoding="utf-8")
+    (lm / "decisions" / f"{adr_id}-adopt-a-queue.md").write_text(
+        f"---\nid: {adr_id}\ntype: decision\ntitle: Adopt a queue after all\n"
+        f"status: accepted\nsupersedes: []\nsuperseded_by: null\n"
+        f"reverses: [{rej_id}]\nrelated: []\ntags: [infra]\n"
+        f"---\n\n# {adr_id}: Adopt a queue after all\n", encoding="utf-8")
+
+
+def test_a_reversed_rejection_is_not_asserted_as_settled():
+    """The briefing told sessions not to propose what the project had adopted.
+
+    Rejections were injected with no status filter at all -- decisions
+    filtered out `superseded`, rejections filtered nothing -- and no status or
+    link existed that could have said a rejection was overturned. So the first
+    session after a reversal was told not to propose the very thing the
+    project had just decided to do, with a record id to cite for it. It is the
+    same family as the other silent failures: nothing breaks, the ledger
+    simply states the opposite of the truth, confidently. See ADR-0065.
+    """
+    print("\nA rejection the project later adopted")
+    d = make_repo()
+    try:
+        _reverse(d, "REJ-0002", "ADR-0002")
+        out, _e, _c = run_hook("session_start.py",
+                               {"cwd": str(d), "hook_event_name": "SessionStart"})
+        ctx = context_of(out)
+        settled = ctx.split("## Settled rejections")[1].split("##")[0]
+        check("it is out of the do-not-propose list", "REJ-0002" not in settled,
+              settled[:200])
+        check("the live rejection is still there", "REJ-0001" in settled)
+        check("it gets its own section", "since overturned" in ctx)
+        check("named with what overturned it",
+              "REJ-0002" in ctx and "reversed by ADR-0002" in ctx)
+        check("said to be argued both ways", "argued both ways" in ctx)
+        check("and not to be cited as an objection",
+              "not settled against" in ctx.lower()
+              or "NOT settled against" in ctx)
+        check("and not to be re-rejected either", "re-reject" in ctx)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_half_a_reversal_is_reported_rather_than_trusted():
+    """Both halves of a reversal are written by hand, in sequence.
+
+    The second one is the easy one to forget, and either half alone is worse
+    than neither: a rejection marked `reversed` naming nothing vanishes from
+    the briefing leaving no trace of why, and a decision claiming `reverses`
+    against a live rejection makes the briefing assert both at once.
+    """
+    print("\nA half-written reversal")
+    d = make_repo()
+    try:
+        commit_all(d)
+        payload = {"cwd": str(d), "hook_event_name": "Stop"}
+        run_hook("session_start.py", {**payload, "hook_event_name": "SessionStart"})
+        lm = d / "docs" / "project-memory"
+        rej = lm / "rejections" / "REJ-0002-use-a-queue.md"
+
+        def gate():
+            return context_of(run_hook("stop_gate.py", payload)[0])
+
+        # Marked reversed, pointing at nothing.
+        rej.write_text(
+            "---\nid: REJ-0002\ntype: rejection\ntitle: Use a queue\n"
+            "status: reversed\nreversed_by: null\nrelated: []\ntags: []\n"
+            "---\n\n# REJ-0002\n", encoding="utf-8")
+        ctx = gate()
+        check("names the dangling reversal", "REJ-0002" in ctx, ctx[:200])
+        check("says what is missing", "names nothing that reversed it" in ctx)
+        check("forbids editing the argument",
+              "Never edit the rejection's reasoning" in ctx)
+
+        # Pointing at a record that does not exist.
+        rej.write_text(rej.read_text(encoding="utf-8").replace(
+            "reversed_by: null", "reversed_by: ADR-9999"), encoding="utf-8")
+        check("catches a reversal naming an unknown record",
+              "not a record in this ledger" in gate())
+
+        # Named by a real ADR that does not claim it.
+        (lm / "decisions" / "ADR-0002-queue.md").write_text(
+            "---\nid: ADR-0002\ntype: decision\ntitle: Queue\n"
+            "status: accepted\nreverses: []\nrelated: []\ntags: []\n"
+            "---\n\n# ADR-0002\n", encoding="utf-8")
+        rej.write_text(rej.read_text(encoding="utf-8").replace(
+            "reversed_by: ADR-9999", "reversed_by: ADR-0002"), encoding="utf-8")
+        check("catches a one-sided link", "does not list it in `reverses`" in gate())
+
+        # The other direction: an ADR reversing a rejection still live.
+        rej.write_text(rej.read_text(encoding="utf-8").replace(
+            "status: reversed", "status: rejected"), encoding="utf-8")
+        (lm / "decisions" / "ADR-0002-queue.md").write_text(
+            (lm / "decisions" / "ADR-0002-queue.md").read_text(encoding="utf-8")
+            .replace("reverses: []", "reverses: [REJ-0002]"), encoding="utf-8")
+        ctx = gate()
+        check("catches a rejection left live", "still live" in ctx, ctx[:300])
+        check("explains the consequence", "assert both at once" in ctx)
+
+        # Both halves written: silence, and a zero exit from the checker.
+        _reverse(d, "REJ-0002", "ADR-0002")
+        check("quiet once both halves agree", "half-written" not in gate())
+        out = subprocess.run(
+            [sys.executable, str(SCRIPTS / "check_state.py"), "--project", str(d)],
+            capture_output=True, text=True, timeout=60)
+        check("the checker passes a complete reversal",
+              "half-written" not in out.stdout, out.stdout[:200])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_index_has_a_subject_index_and_back_references():
+    """It was a table of contents calling itself an index.
+
+    Three tables by number, and `tags` on every record that nothing had ever
+    read -- so finding every record touching "hooks" meant grepping. The
+    user's point: "that leads to a question about maintaining a proper index
+    as well, like we see in books." A book's index is the part you use; the
+    contents is the part you skim once. See ADR-0067.
+    """
+    print("\nA subject index and back-references")
+    d = make_repo()
+    try:
+        _reverse(d, "REJ-0002", "ADR-0002")
+        lm = d / "docs" / "project-memory"
+        (lm / "decisions" / "ADR-0003-cite-me.md").write_text(
+            "---\nid: ADR-0003\ntype: decision\ntitle: Cited by others\n"
+            "status: accepted\nrelated: [ADR-0002]\ntags: [infra, hooks]\n"
+            "---\n\n# ADR-0003\n", encoding="utf-8")
+        out = subprocess.run(
+            [sys.executable, str(SCRIPTS / "build_index.py"), "--project", str(d)],
+            capture_output=True, text=True, timeout=60)
+        check("the builder succeeds", out.returncode == 0, out.stderr[:200])
+        idx = (lm / "INDEX.md").read_text(encoding="utf-8")
+
+        check("there is a subject section", "## By subject" in idx)
+        subject = idx.split("## By subject")[1].split("## ")[0]
+        check("groups records under a tag", "**infra**" in subject)
+        check("lists every record carrying it",
+              "REJ-0002" in subject and "ADR-0002" in subject
+              and "ADR-0003" in subject)
+        check("a record under each of its tags", "**hooks**" in subject
+              and "ADR-0003" in subject.split("**hooks**")[1][:300])
+        check("untagged records are named, not dropped",
+              "REJ-0001" in subject and "no tags" in subject)
+
+        check("there is a back-reference section", "## Cited by" in idx)
+        cited = idx.split("## Cited by")[1]
+        row = next((ln for ln in cited.splitlines() if "[ADR-0002]" in ln), "")
+        check("a cited record lists who cites it",
+              "ADR-0003" in row, row[:160])
+        check("the reversal counts as a citation",
+              "REJ-0002" in cited)
+
+        check("a reversed rejection is not left reading as rejected",
+              "REVERSED by ADR-0002" in idx)
+        check("and the decision says what it reverses",
+              "reverses REJ-0002" in idx)
+        check("the rejections table warns about the status",
+              "not settled against" in idx)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def test_messages_name_the_projects_own_files():
@@ -3624,10 +3817,14 @@ def main():
               test_configured_paths_cannot_leave_the_project,
               test_config_of_the_wrong_shape_is_not_fatal,
               test_session_start_caps_what_it_injects,
-              test_a_briefing_over_the_cap_is_never_cut_in_silence,
-              test_the_project_sets_its_own_briefing_limit,
-              test_the_stop_gate_catches_a_briefing_that_grew_this_session,
-              test_one_number_governs_the_cap_everywhere,
+              test_the_whole_briefing_is_injected_unless_a_limit_was_asked_for,
+              test_a_cut_briefing_always_says_so_and_never_asks_the_user,
+              test_a_configured_limit_is_honoured_and_a_broken_one_ignored,
+              test_the_stop_gate_speaks_only_when_lines_are_actually_lost,
+              test_one_budget_governs_the_briefing_everywhere,
+              test_a_reversed_rejection_is_not_asserted_as_settled,
+              test_half_a_reversal_is_reported_rather_than_trusted,
+              test_the_index_has_a_subject_index_and_back_references,
               test_messages_name_the_projects_own_files,
               test_installed_project_is_not_told_to_backfill,
               test_history_with_no_recoverable_reasoning,

@@ -24,33 +24,37 @@ MAX_CHANGE_REQUESTS = 25
 UPGRADE_INTERVAL_DAYS = 7
 
 # What a session is told when the briefing it was handed is not all of it.
-# Until this existed the file was cut at a fixed number with no notice to
-# anybody: the agent could not tell it was reading part of a briefing, and the
-# user was never told their last paragraphs reach no session. A protection
-# that quietly does nothing looks exactly like one that works, which is the
-# failure this project treats as its most serious (ADR-0064).
+# Cutting it at all is now the exception: with no configured limit the whole
+# file is injected, because the briefing is a compaction of what is currently
+# true and its size follows the project rather than the calendar (ADR-0066).
+# When a cut does happen the agent is always told, and fixing it is the
+# agent's work at wrap-up, not a decision handed to the user mid-task: there
+# is nothing useful they can do with an interruption about file length, and
+# moving a section that has become history into a record is append-only,
+# lossless and needs nobody's permission (ADR-0065's sibling reasoning).
 TRUNCATED_CONTEXT = """> **The state above is cut off -- it is not the whole briefing.**
 > `{rel}` is {total} lines and this session was given the first {cap}.
 > Lines {first}-{total} were not included, so whatever is at the end of that
 > file -- often the pointers to the fuller records -- is missing here.
 >
-> Say so to the user, name the two ways out, and let them choose:
+> This is yours to fix when you wrap up, not something to interrupt the user
+> with. The briefing is a compaction of what is true now: rewrite it that way.
+> Move whatever has turned into history into a numbered record or the journey
+> file FIRST, confirm it landed there, and only then take it out of the
+> briefing -- the orphan guard will fail the session if content leaves this
+> file without arriving somewhere append-only.
 >
-> - **Raise the limit** -- `"state_max_lines": {suggest}` in `.ledger.json`.
->   Honest, and paid in tokens on every session from now on.
-> - **Shorten the file** -- what has usually grown is a section that has
->   turned into history. History belongs in a numbered record or in the
->   journey file, which are read when wanted instead of injected every time.
->   Moving it there loses nothing.
->
-> Do not rewrite or trim the briefing on your own to make it fit, and do not
-> fill the gap by inferring the state from the code."""
+> Do not trim it by deleting, do not infer the missing part from the code, and
+> do not raise `state_max_lines` to avoid the rewrite."""
 
-TRUNCATED_MESSAGE = (
-    "decision-ledger: {rel} is {total} lines, and a session is given the "
-    "first {cap} -- so {missing} line(s) at the end of your briefing are "
-    "reaching no session. Either raise \"state_max_lines\" to {suggest} in "
-    ".ledger.json, or move the part that has become history into a record."
+# Reserved for the backstop. A project that asked for a ceiling does not need
+# telling that its ceiling works; a 2000-line briefing is a file that has gone
+# wrong, and that is worth one line to a person.
+RUNAWAY_MESSAGE = (
+    "decision-ledger: {rel} is {total} lines. That is past the point where it "
+    "is a briefing at all, so only the first {cap} were injected -- something "
+    "has gone wrong with how that file is being maintained, rather than it "
+    "simply being long."
 )
 
 
@@ -433,8 +437,10 @@ def body():
 
     parts = ["# Project memory (decision-ledger)", ""]
 
-    cap = L.state_max_lines(payload)
-    cut = None
+    # No limit unless the project set one; the second value says which, and
+    # that decides whether a cut is worth telling a person about.
+    cap, chosen = L.state_line_budget(payload)
+    runaway = None
 
     state = L.path_for("briefing", payload)
     if state.is_file():
@@ -447,10 +453,10 @@ def body():
                 "total": total,
                 "cap": cap,
                 "first": cap + 1,
-                "missing": total - cap,
-                "suggest": L.suggested_max_lines(total),
             }
             parts += ["", TRUNCATED_CONTEXT.format(**cut)]
+            if not chosen:
+                runaway = cut
         parts.append("")
     else:
         parts += [
@@ -476,7 +482,16 @@ def body():
                 "",
             ]
 
-    rej = L.records("rej", payload)
+    # Overturned rejections are pulled out of this list before it is printed.
+    # They used not to be -- there was no status that could say a rejection had
+    # been reversed, and this section applied no filter at all -- so the first
+    # session after a reversal was told not to propose the very thing the
+    # project had just adopted, and had a record id to cite for it. See
+    # ADR-0065.
+    every = L.records("rej", payload)
+    rej = [p for p in every if not L.is_reversed(p)]
+    overturned = [p for p in every if L.is_reversed(p)]
+
     parts += ["## Settled rejections -- do not re-propose these", ""]
     if rej:
         for p in rej[:MAX_REJECTIONS]:
@@ -497,6 +512,26 @@ def body():
         ]
     else:
         parts += ["_None recorded yet._", ""]
+
+    # Said separately, and never silently dropped: a cold session that does not
+    # know an argument was had in both directions will re-reject the idea and
+    # re-run the whole discussion. Knowing it was rejected *and then adopted*
+    # is worth more than either half.
+    if overturned:
+        parts += ["## Rejections since overturned -- argued both ways", ""]
+        for p in overturned:
+            fm = L.frontmatter(p)
+            by = (fm.get("reversed_by") or "").strip() or "a later decision"
+            parts.append(f"- **{fm.get('id', p.stem)}** {L.title_of(p)} "
+                         f"-- reversed by {by}")
+        parts += [
+            "",
+            "These are NOT settled against. Each was rejected, and then the "
+            "project did it anyway. Do not cite them as objections, and do "
+            "not re-reject the idea without reading the decision that "
+            "overturned it: the argument has already been had twice.",
+            "",
+        ]
 
     adr = [p for p in L.records("adr", payload)
            if L.frontmatter(p).get("status", "accepted") != "superseded"]
@@ -585,11 +620,12 @@ def body():
     if note:
         parts += ["", "## Change detection", "", note]
 
-    # The cut has to reach the user, not only the agent: additionalContext
-    # asks the model to pass something on, and the whole reason this notice
-    # exists is that nobody was being told. ADR-0057 settled that the two
-    # channels are not interchangeable.
-    extra = {"systemMessage": TRUNCATED_MESSAGE.format(**cut)} if cut else None
+    # Only the backstop reaches the user. Telling them about an ordinary cut
+    # was a nag with no action attached -- the user cannot do anything with a
+    # line count mid-task, and the agent can fix it without asking. ADR-0057
+    # settled that the two channels are not interchangeable, which cuts both
+    # ways: some things belong in neither.
+    extra = {"systemMessage": RUNAWAY_MESSAGE.format(**runaway)} if runaway else None
     L.emit_context("SessionStart", "\n".join(parts), extra=extra)
 
 

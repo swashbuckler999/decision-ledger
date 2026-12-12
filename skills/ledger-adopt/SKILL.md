@@ -132,10 +132,10 @@ Three rules that hold in every case:
 - `briefing` — always a new file, even when `STATUS.md` exists.
 
   This is the part people get wrong, so be explicit about why. The briefing is
-  injected into every session, is capped (150 lines by default), and is rewritten as
+  injected into every session and is rewritten as
   state changes. A maintained `STATUS.md` is often a status *log* — tens or
   hundreds of kilobytes, append-only in practice, valuable precisely because
-  it is long. Mapping the briefing onto it would inject only its first capped lines
+  it is long. Mapping the briefing onto it would inject the whole log
   into every session, probably mid-sentence, and invite rewriting a file
   nobody wanted rewritten.
 

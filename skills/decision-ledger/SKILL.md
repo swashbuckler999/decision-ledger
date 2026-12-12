@@ -57,8 +57,10 @@ Specifically:
   reformat, reorder, deduplicate or "clean up" existing entries, however
   inconsistent they look. Someone chose that format.
 - Numbered records — create new files. Never overwrite an existing one. The
-  only edit permitted to an existing record is appending under
-  `## Diversions & Pivots`, or changing `status` when it is superseded.
+  only edits permitted to an existing record are appending under
+  `## Diversions & Pivots`, appending a dated amendment note at the end, and
+  changing `status` (and its matching link field) when it is superseded or
+  reversed. What was argued is never edited.
 - `00-PROJECT-STATE.md` — the one file meant to be rewritten, and therefore the
   one place content can be lost. Before removing a line, confirm it exists
   somewhere append-only. See the table in the `wrap-session` skill.
@@ -182,16 +184,22 @@ nobody chose it, so it fits none of the three record types. It is append-only
 and never deleted; when one stops applying, mark it `LIFTED` with the date
 rather than removing it.
 
-`00-PROJECT-STATE.md` is the only mutable file and it is **capped at 150
-lines**, or at whatever `"state_max_lines"` in `.ledger.json` says. The cap is
-not advice: that is how much of the file a session is actually given, and the
-rest of it is never read. It is the cold-start entry point; a state file that
-grows into a history is a state file nobody reads.
+`00-PROJECT-STATE.md` is the only mutable file, and it is a **compaction, not
+a log.** Rewrite it: it carries what is true *now* plus pointers to the records
+that hold the detail. It is not appended to, so it does not grow with the
+calendar -- a ten-year project with three things in flight has a short one, and
+a genuinely large project legitimately has a long one.
 
-When it goes over, the hooks say so -- at the start of a session and at the
-end of one. Either move the part that has become history out into the numbered
-records and leave a pointer, or raise the limit for this project and accept
-the tokens. Never delete the overflow to make the number fit.
+There is **no line limit** by default. The test is shape, not length: a section
+carrying detail that no record holds is the defect, however short the file is,
+and a long file whose every claim points at a record is fine. A project that
+wants a hard ceiling sets `"state_max_lines"` in `.ledger.json`; past that, or
+past a 2000-line backstop, the briefing is cut and the hooks tell you.
+
+If you are told it was cut, that is your work at wrap-up and it needs nobody's
+permission: move what has turned into history into a numbered record or
+`JOURNEY.md`, confirm it is there, then take it out of the briefing. Never
+delete the overflow, and never raise the limit to avoid the rewrite.
 
 ## Handling diversions
 
@@ -227,6 +235,38 @@ already there, do not suggest it — either cite the rejection and move on, or, 
 its re-evaluation trigger has actually fired, say so explicitly and propose
 revisiting it. Re-proposing a settled rejection without acknowledging it is the
 exact failure this ledger exists to prevent.
+
+Check the `status` before you cite one. A rejection marked `reversed` was
+rejected and then adopted anyway — citing it as an objection argues against
+what the project already does, which is worse than not reading it at all.
+
+## Reversing a rejection
+
+A rejection that the project later adopts is not deleted, not edited and not
+quietly left behind. It is **two linked statements, and both have to be
+written** or the ledger states something untrue:
+
+1. **Write the deciding ADR**, with `reverses: [REJ-00XX]` in its frontmatter.
+   Its `Reasoning` must say what changed — the trigger that fired, the new
+   evidence, the constraint that lifted. "We changed our minds" is not a
+   reason and will be re-litigated.
+2. **On the rejection**, set `status: reversed` and `reversed_by: ADR-00XX`,
+   and append a short dated amendment note at the end saying what overturned
+   it. **Leave every word of the original argument exactly as it was.** The
+   case against was real when it was made, and a future reader needs to see
+   both sides — otherwise the idea gets re-rejected on the old reasoning.
+3. **Regenerate the index** and update `00-PROJECT-STATE.md`, since what the
+   project has settled has changed.
+
+Half of this is worse than none: a rejection marked `reversed` that names
+nothing drops out of the briefing's do-not-propose list leaving no trace of
+why, and an ADR claiming `reverses` against a rejection still marked
+`rejected` makes the briefing assert both at once. The Stop hook checks that
+both halves exist and will say so until they do.
+
+The same shape applies the other way: a decision the project abandons gets
+`status: superseded` and `superseded_by`, with the new ADR declaring
+`supersedes`. One mechanism, two directions.
 
 ## Style
 

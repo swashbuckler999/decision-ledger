@@ -135,21 +135,101 @@ def find_orphans(cwd=None, payload=None):
     return [line for line in removed if not is_preserved(line, corpus_sets)], None
 
 
+def records_by_id(payload=None):
+    """Every record in the ledger, keyed by the id in its frontmatter."""
+    found = {}
+    for kind in L.KIND_KEY:
+        for path in L.records(kind, payload):
+            rid = L.frontmatter(path).get("id", path.stem).strip()
+            if rid:
+                found[rid] = path
+    return found
+
+
+def find_broken_reversals(payload=None):
+    """Reversals where only one half of the link was written.
+
+    A reversal is two statements that have to agree: the rejection says it was
+    overturned and names what overturned it, and the deciding record says what
+    it overturns. Either half alone is worse than neither.
+
+    A rejection marked `reversed` with nothing to point at vanishes from the
+    briefing's do-not-propose list leaving no trace of why -- the next session
+    sees no objection and no reversal, so the argument is simply gone. A
+    decision claiming `reverses` against a rejection still marked `rejected`
+    is the opposite: the briefing asserts both at once, telling the session not
+    to propose what the project has decided to do.
+
+    Checked rather than trusted because the two files are written by hand, in
+    sequence, and the second one is the easy one to forget. See ADR-0065.
+    """
+    known = records_by_id(payload)
+    problems = []
+
+    for path in L.records("rej", payload):
+        fm = L.frontmatter(path)
+        rid = fm.get("id", path.stem)
+        by = (fm.get("reversed_by") or "").strip()
+        by = "" if by in ("null", "~") else by
+        if L.is_reversed(path):
+            if not by:
+                problems.append(
+                    f"{rid} is marked reversed but names nothing that reversed "
+                    f"it; set `reversed_by` to the deciding record's id")
+            elif by not in known:
+                problems.append(
+                    f"{rid} says it was reversed by {by}, which is not a record "
+                    f"in this ledger")
+            elif rid not in L.id_list(L.frontmatter(known[by]).get("reverses")):
+                problems.append(
+                    f"{rid} says it was reversed by {by}, but {by} does not "
+                    f"list it in `reverses`")
+        elif by:
+            problems.append(
+                f"{rid} names {by} in `reversed_by` but its status is still "
+                f"\"{fm.get('status', '?')}\"; set it to \"reversed\"")
+
+    for path in L.records("adr", payload):
+        fm = L.frontmatter(path)
+        rid = fm.get("id", path.stem)
+        for target in L.id_list(fm.get("reverses")):
+            if target not in known:
+                problems.append(
+                    f"{rid} claims to reverse {target}, which is not a record "
+                    f"in this ledger")
+            elif not L.is_reversed(known[target]):
+                problems.append(
+                    f"{rid} claims to reverse {target}, but {target} is still "
+                    f"live -- the briefing will assert both at once")
+
+    return problems
+
+
 def main():
     L.use_utf8_stdout()
     L.take_project_flag(sys.argv)
     quiet = "--quiet" in sys.argv
     orphans, reason = find_orphans()
 
+    broken = find_broken_reversals()
+    if broken:
+        if not quiet:
+            print(f"{len(broken)} half-written reversal(s):\n")
+            for line in broken:
+                print(f"  {line}")
+            print("\nA reversal is two linked statements. Until both are "
+                  "written the briefing states something untrue about what "
+                  "this project has settled.\n")
+
     if reason:
         if not quiet:
-            print(f"not checked: {reason}")
-        return 0
+            print(f"orphan check not run: {reason}")
+        return 1 if broken else 0
     if not orphans:
         if not quiet:
             print("No orphaned content. Everything removed from the state file "
                   "still exists elsewhere in the ledger.")
-        return 0
+        return 1 if broken else 0
 
     if not quiet:
         print(f"{len(orphans)} line(s) removed from {L.rel_path("briefing")} with no copy "

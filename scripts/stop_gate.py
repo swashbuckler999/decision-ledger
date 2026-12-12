@@ -67,7 +67,12 @@ no memory of this work has to read every record to find out where things
 stand, and a new session will say the state is unknown.
 
 Write it now -- current state, what is in progress, what is blocked, the next
-step, and pointers to the fuller files. Keep it under {cap} lines.
+step, and pointers to the fuller files.
+
+Length is not the test; shape is. It carries what is true *now* plus pointers
+to the records that hold the detail, and it is rewritten as things change
+rather than appended to. A section carrying detail that no record holds is the
+thing to avoid, however short the file is.
 """
 
 
@@ -86,37 +91,76 @@ def missing_briefing_warning(cwd, payload):
     if already_reported(cwd, "last-briefing", str(n), payload):
         return None
     return BRIEFING_MESSAGE.format(
-        n=n, state=L.path_for("briefing", payload).name,
-        cap=L.state_max_lines(payload))
+        n=n, state=L.path_for("briefing", payload).name)
 
 
-OVERLONG_MESSAGE = """The briefing has grown past what a session is given: {rel} is {total} lines, and the first {cap} are injected.
+OVERLONG_MESSAGE = """The briefing is longer than this session can inject: {rel} is {total} lines, and the first {cap} reach a session.
 
-So {missing} line(s) at the end of it reach no session at all -- and the end of
-that file is where this project puts the pointers: the constraints, the open
-questions, the next step. Nothing is lost from the repository; every record is
-still on disk. What is lost is the signposting a cold start runs on, which is
-the one job the briefing has.
+So {missing} line(s) at the end of it reach nobody -- and the end of that file
+is where the pointers live: the constraints, the open questions, the next step.
+Nothing is lost from the repository; every record is still on disk. What is
+lost is the signposting a cold start runs on, which is the briefing's one job.
 
-Two ways out, and it is the user's choice, not yours:
+This is yours to fix now, as part of wrapping up, and it does not need the
+user's permission: the briefing is a compaction of what is true now, not a log
+that grows. Find the sections that have turned into history, put them in a
+numbered record or the journey file, confirm they are there, and only then
+take them out of the briefing.
 
-- raise the limit -- `"state_max_lines": {suggest}` in `.ledger.json`, paid in
-  tokens on every session from here on;
-- move the part that has become history into a numbered record or the journey
-  file, which are read on demand.
-
-Do not delete the overflow to make the number fit.
+Do not delete the overflow, and do not raise `state_max_lines` instead of
+doing the rewrite.
 """
 
 
-def briefing_length_warning(cwd, payload):
-    """A briefing grown longer than a session is given.
+REVERSAL_MESSAGE = """{n} half-written reversal(s) in the ledger:
 
-    Checked at the end of a session as well as at the start of one, because
-    this is where it grows: a session that adds to the briefing had already
-    read it, so the start-of-session notice is a turn too early to have seen
-    what this turn did. ADR-0003 -- a rule that depends on an agent
-    remembering a sentence is the kind that fails.
+{detail}
+
+A reversal is two statements that have to agree: the rejection records that it
+was overturned and by what, and the deciding record records what it overturns.
+Until both are written the briefing states something untrue about what this
+project has settled -- either an objection that silently vanished, or one
+asserted against a decision the project has already taken.
+
+Finish the link. Never edit the rejection's reasoning to do it: set its status
+to `reversed`, add `reversed_by`, and leave what was argued exactly as it was
+argued.
+"""
+
+
+def reversal_warning(cwd, payload):
+    """A reversal with only one of its two halves written.
+
+    Not left to the agent's memory, because the second file is written after
+    the first and is the easy one to forget -- and the result is a ledger that
+    reads as confident and is wrong. ADR-0065.
+    """
+    try:
+        broken = check_state.find_broken_reversals(payload)
+    except Exception:
+        return None
+    if not broken:
+        return None
+    if already_reported(cwd, "last-reversals", digest_of(broken), payload):
+        return None
+    return REVERSAL_MESSAGE.format(
+        n=len(broken), detail="\n".join(f"  - {b}" for b in broken))
+
+
+def briefing_length_warning(cwd, payload):
+    """A briefing long enough that part of it reaches no session.
+
+    Length on its own is no longer a finding. The briefing is a compaction of
+    what is currently true, so a big project's is legitimately big and a line
+    count cannot tell a briefing from a history anyway (ADR-0066). This fires
+    only where lines are actually being lost -- past a limit the project
+    asked for, or past the backstop.
+
+    Checked at the end of a session as well as at the start, because this is
+    where it grows: a session that lengthened the briefing had already read it,
+    so the start-of-session notice is a turn too early to have seen what this
+    turn did. ADR-0003 -- a rule that depends on an agent remembering a
+    sentence is the kind that fails.
 
     Re-reported when the count changes, so a file still growing says so again
     rather than being silenced by the first warning.
@@ -124,7 +168,7 @@ def briefing_length_warning(cwd, payload):
     state = L.path_for("briefing", payload)
     if not state.is_file():
         return None
-    cap = L.state_max_lines(payload)
+    cap, _chosen = L.state_line_budget(payload)
     total = L.count_lines(state)
     if total <= cap:
         return None
@@ -132,7 +176,7 @@ def briefing_length_warning(cwd, payload):
         return None
     return OVERLONG_MESSAGE.format(
         rel=L.rel_path("briefing", payload), total=total, cap=cap,
-        missing=total - cap, suggest=L.suggested_max_lines(total))
+        missing=total - cap)
 
 
 def changed_files(cwd, payload=None):
@@ -483,6 +527,7 @@ def body():
     warnings = [w for w in (orphan_warning(cwd, payload),
                             missing_briefing_warning(cwd, payload),
                             briefing_length_warning(cwd, payload),
+                            reversal_warning(cwd, payload),
                             frozen_warning(cwd, files, payload),
                             unrecorded_warning(cwd, files, payload),
                             store_summary_warning(cwd, files, payload)) if w]

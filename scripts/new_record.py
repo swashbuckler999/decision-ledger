@@ -21,6 +21,7 @@ date: {date}
 status: accepted
 supersedes: []
 superseded_by: null
+reverses: []
 related: []
 tags: []
 ---
@@ -59,6 +60,7 @@ type: rejection
 title: {title}
 date: {date}
 status: rejected
+reversed_by: null
 related: []
 tags: []
 ---
@@ -80,7 +82,10 @@ tags: []
 
 ## Re-evaluation trigger
 <!-- Concrete condition for reconsidering.
-     Or: Do not revisit - the objection is structural. -->
+     Or: Do not revisit - the objection is structural.
+     If this fires and the project adopts the idea after all, do not edit
+     anything above: write the deciding ADR with `reverses: [{rid}]`, and set
+     this record's status to `reversed` with `reversed_by` naming it. -->
 
 ## User's own words
 <!-- Verbatim quote if the user rejected it, otherwise n/a. -->
