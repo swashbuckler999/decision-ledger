@@ -253,6 +253,8 @@ git commit -m "Add decision-ledger project memory"
 |---|---|---|
 | Hooks never fire, and nothing is said | Pre-0.1.1 copy: the hooks used to exit silently with no ledger | Update the plugin; a current copy says so once per project |
 | Hooks never fire in a project with no `.git` | Pre-0.1.2 copy: every Stop-hook protection was off where there was no git | Update the plugin; 0.1.2 works without git and says so at session start |
+| Enabled at project scope, but no ledger was ever created, and the one notice stopped | Pre-0.2.0 copy: auto-creation refused in any project that already kept notes of its own — a changelog or a status file was enough — and the notice was then muted forever | Update the plugin. 0.2.0 offers a handover instead, every session until a ledger exists, and the upgrade releases the old mute (ADR-0057, ADR-0058) |
+| Adoption finished, but a file is still being written by hand beside the ledger | Pre-0.2.0 copy: `.ledger.json` could say a file was adopted but not that it was retired or deliberately left alone, so a file that fell through stayed live | Update the plugin and re-run `ledger-adopt`: every discovered file now ends as adopted, backfilled or frozen (ADR-0061) |
 | Hooks never fire | The opt-in directory is missing | Step 4 |
 | `docs/project-memory/` appeared without being asked for | The plugin is enabled in this project's `.claude/settings.json`, which counts as the opt-in | Expected (ADR-0045). To undo: delete the directory and disable the plugin for this project |
 | Hooks never fire, and the directory exists | The plugin was enabled during this session | Restart or `/clear`. Mid-session enables do not register — step 6 |
