@@ -6,7 +6,7 @@ date: 2026-11-24
 status: accepted
 supersedes: []
 superseded_by: null
-related: [ADR-0004]
+related: [ADR-0004, ADR-0064]
 tags: [schema, cold-start]
 ---
 
@@ -55,3 +55,26 @@ carries the judgement. They are not the same file and must not merge.
 
 ## User's own words
 > n/a
+
+---
+
+## Amendment, 2026-12-12 (ADR-0064)
+
+The decision stands: hand-maintained, not generated, and capped. Two things
+about the cap have changed.
+
+**150 is now the default, not the number.** A project sets its own with
+`"state_max_lines"` in `.ledger.json`. The owner's objection was that a long
+project cannot squeeze into a fixed 150, and that is right -- but the reason
+for a cap is that the briefing is injected verbatim into every session, so a
+bigger fixed number is the same mistake one project later. The number belongs
+to the project, written where its owner can see what it costs.
+
+**Going over it is no longer silent.** This file said the cap was stated "in
+the file itself and in the skills that write it", and that was the whole
+enforcement: nothing checked. Worse, the injector cut at 160 while this record
+and the Stop gate both said 150, so a briefing could obey the stated limit and
+still lose its last ten lines. SessionStart and the Stop gate now both report
+the file's length, how many lines reached no session, and the two ways out.
+
+See ADR-0064 for the reasoning, the routes rejected, and what would reverse it.

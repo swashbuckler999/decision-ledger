@@ -119,9 +119,22 @@ released by the upgrade.
   detect or announce that — there is no code of ours running in that session
   to do it. The first session after an install says so in one line.
   See [ADR-0063](project-memory/decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md).
+- **The briefing is never cut without telling you.** Only the first 160 lines
+  of `00-PROJECT-STATE.md` ever reached a session, and nothing said so — not
+  to you, not to the agent reading it. Two numbers disagreed, too: the Stop
+  hook advised keeping the file under 150 lines while the injector cut at 160,
+  so a briefing could obey the stated limit and still lose its last ten lines.
+  There is now one limit, **150 lines by default and yours to change** with
+  `"state_max_lines"` in `.ledger.json`. Go over it and both hooks say how
+  long the file is and how many lines reached nobody — and name the two ways
+  out: move what has become history into a record, or raise the limit and pay
+  the tokens. Neither offers to delete the overflow. The end of that file is
+  usually where the pointers live, so a silent cut takes the signposts and
+  leaves the description.
+  See [ADR-0064](project-memory/decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md).
 
 Nothing in your ledger changes, and nothing is migrated. A `.ledger.json`
-written by an older version keeps working: the two new keys are additions,
+written by an older version keeps working: the three new keys are additions,
 and their absence reads exactly as it did before.
 
 ## 0.1.2

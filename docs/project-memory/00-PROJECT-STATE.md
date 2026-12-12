@@ -2,8 +2,10 @@
 
 **Updated:** 2026-12-12
 
-Read this first. It is capped at 150 lines on purpose: it is the briefing, not
-the history. Detail lives in the numbered records; see `INDEX.md` for the map.
+Read this first. It is capped on purpose -- 200 lines here, set in
+`.ledger.json`; the default is 150. It is the briefing, not the history, and
+anything past the cap reaches no session. Detail lives in the numbered
+records; see `INDEX.md` for the map.
 
 ## What this is
 
@@ -27,7 +29,7 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 512 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 551 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -87,6 +89,16 @@ Working skeleton, not yet exercised in anger.
   while fixing the first. Every discovered file now ends as adopted,
   backfilled or frozen, and an adoption that cannot classify one asks rather
   than finishing (ADR-0061)
+- **The briefing was being cut at 160 lines in silence**, with two constants
+  disagreeing about the limit (150 advised, 160 enforced). Raised by the user
+  objecting to the number; the number was the smaller half of it. One cap now,
+  set per project with `"state_max_lines"`, and the overflow reported at
+  SessionStart and at Stop with the split named first (ADR-0064, amending
+  ADR-0005). This repo's own briefing was 177 lines; it now declares 200
+- Those three defects are one bug at three altitudes: nothing crashed,
+  nothing was logged, and an outcome nobody chose was reached because no code
+  could express the alternative. The test for a fix here is no longer "does
+  it behave correctly" but "could anyone tell if it did not"
 - The plugin makes one network request: a published-release check against
   `api.github.com`, four-hourly, two-second timeout, nothing identifying
   sent, `LEDGER_NO_UPDATE_CHECK=1` to switch it off. It reverses the
@@ -165,6 +177,10 @@ the user's own words.
   untested, `python` vs `python3` included.
 - Should `00-PROJECT-STATE.md` be generated from the records rather than
   maintained by hand? Currently hand-maintained — see ADR-0005.
+- Will projects that raise `state_max_lines` ever split the file, or just keep
+  raising it? If limits settle above ~400 lines the cap has stopped being a
+  signal and the briefing needs an injected head and an on-demand tail — a
+  schema change, not a number (ADR-0064).
 
 ## Constraints
 

@@ -101,8 +101,10 @@ positives — rewording a line may flag it — so read what it reports rather th
 acting on the exit code alone.
 
 Then rewrite the file so it describes reality now — what is done, in progress,
-blocked, and next. Keep it under 150 lines by moving detail out into records
-and leaving pointers, never by deleting.
+blocked, and next. Keep it under the cap -- 150 lines, or `"state_max_lines"`
+in `.ledger.json` where the project has raised it -- by moving detail out into
+records and leaving pointers, never by deleting. Over the cap the tail of the
+file reaches no session, and the hooks will say so.
 
 If the state file was written by someone else and uses different sections,
 keep their structure. Update the content within it; do not convert it to this

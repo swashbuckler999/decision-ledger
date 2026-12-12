@@ -12,7 +12,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _ledger as L  # noqa: E402
 
-MAX_STATE_LINES = 160
 MAX_REJECTIONS = 40
 # Decisions and change requests are capped for the same reason rejections are.
 # Uncapped, a project with 300 accepted ADRs injected 300 lines into the start
@@ -23,6 +22,36 @@ MAX_CHANGE_REQUESTS = 25
 
 
 UPGRADE_INTERVAL_DAYS = 7
+
+# What a session is told when the briefing it was handed is not all of it.
+# Until this existed the file was cut at a fixed number with no notice to
+# anybody: the agent could not tell it was reading part of a briefing, and the
+# user was never told their last paragraphs reach no session. A protection
+# that quietly does nothing looks exactly like one that works, which is the
+# failure this project treats as its most serious (ADR-0064).
+TRUNCATED_CONTEXT = """> **The state above is cut off -- it is not the whole briefing.**
+> `{rel}` is {total} lines and this session was given the first {cap}.
+> Lines {first}-{total} were not included, so whatever is at the end of that
+> file -- often the pointers to the fuller records -- is missing here.
+>
+> Say so to the user, name the two ways out, and let them choose:
+>
+> - **Raise the limit** -- `"state_max_lines": {suggest}` in `.ledger.json`.
+>   Honest, and paid in tokens on every session from now on.
+> - **Shorten the file** -- what has usually grown is a section that has
+>   turned into history. History belongs in a numbered record or in the
+>   journey file, which are read when wanted instead of injected every time.
+>   Moving it there loses nothing.
+>
+> Do not rewrite or trim the briefing on your own to make it fit, and do not
+> fill the gap by inferring the state from the code."""
+
+TRUNCATED_MESSAGE = (
+    "decision-ledger: {rel} is {total} lines, and a session is given the "
+    "first {cap} -- so {missing} line(s) at the end of your briefing are "
+    "reaching no session. Either raise \"state_max_lines\" to {suggest} in "
+    ".ledger.json, or move the part that has become history into a record."
+)
 
 
 def upgrade_note():
@@ -404,10 +433,24 @@ def body():
 
     parts = ["# Project memory (decision-ledger)", ""]
 
+    cap = L.state_max_lines(payload)
+    cut = None
+
     state = L.path_for("briefing", payload)
     if state.is_file():
+        total = L.count_lines(state)
         parts += ["## Current state", ""]
-        parts += L.head(state, MAX_STATE_LINES)
+        parts += L.head(state, cap)
+        if total > cap:
+            cut = {
+                "rel": L.rel_path("briefing", payload),
+                "total": total,
+                "cap": cap,
+                "first": cap + 1,
+                "missing": total - cap,
+                "suggest": L.suggested_max_lines(total),
+            }
+            parts += ["", TRUNCATED_CONTEXT.format(**cut)]
         parts.append("")
     else:
         parts += [
@@ -542,7 +585,12 @@ def body():
     if note:
         parts += ["", "## Change detection", "", note]
 
-    L.emit_context("SessionStart", "\n".join(parts))
+    # The cut has to reach the user, not only the agent: additionalContext
+    # asks the model to pass something on, and the whole reason this notice
+    # exists is that nobody was being told. ADR-0057 settled that the two
+    # channels are not interchangeable.
+    extra = {"systemMessage": TRUNCATED_MESSAGE.format(**cut)} if cut else None
+    L.emit_context("SessionStart", "\n".join(parts), extra=extra)
 
 
 L.guard(body)

@@ -1266,6 +1266,180 @@ def test_session_start_caps_what_it_injects():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def _long_briefing(d, lines):
+    """A briefing of exactly `lines` lines, each one identifiable."""
+    body = "\n".join(f"line {i:03d}" for i in range(1, lines + 1)) + "\n"
+    (d / "docs" / "project-memory" / "00-PROJECT-STATE.md").write_text(
+        body, encoding="utf-8")
+
+
+def test_a_briefing_over_the_cap_is_never_cut_in_silence():
+    """The briefing was cut at a fixed number with no notice to anyone.
+
+    Nothing in the plugin said a word when the file was longer than what a
+    session is given: the agent could not tell it was reading part of a
+    briefing, and the user was never told that the end of their file -- the
+    pointers, the open questions, the next step -- reaches no session. The
+    content is not lost, every record is still on disk; what is lost is the
+    signposting a cold start runs on, which is the briefing's only job.
+
+    This repository's own briefing was 177 lines against a 160-line injection
+    limit for two days. Nothing noticed, which is how the defect was found.
+    """
+    print("\nAn over-long briefing says so")
+    d = make_repo()
+    try:
+        _long_briefing(d, 190)
+        out, _e, _c = run_hook("session_start.py",
+                               {"cwd": str(d), "hook_event_name": "SessionStart"})
+        ctx = context_of(out)
+        msg = (as_json(out) or {}).get(
+            "hookSpecificOutput", {}).get("systemMessage", "")
+        check("still injects what fits", "line 001" in ctx)
+        check("cuts at the cap", "line 150" in ctx and "line 151" not in ctx)
+        check("says the briefing is cut", "cut off" in ctx, ctx[:200])
+        check("counts the whole file", "190 lines" in ctx)
+        check("names the first missing line", "151-190" in ctx)
+        check("offers the raise", "state_max_lines" in ctx)
+        check("suggests a round number above it", '"state_max_lines": 200' in ctx)
+        check("offers the split instead", "history belongs in a numbered record"
+              in ctx.lower())
+        check("forbids trimming it to fit", "Do not rewrite or trim" in ctx)
+        check("reaches the user, not only the agent", "190 lines" in msg, msg[:160])
+        check("tells the user how many are unread", "40 line(s)" in msg)
+
+        # And the same file inside the cap says nothing at all.
+        _long_briefing(d, 120)
+        out, _e, _c = run_hook("session_start.py",
+                               {"cwd": str(d), "hook_event_name": "SessionStart"})
+        quiet = context_of(out)
+        qmsg = (as_json(out) or {}).get(
+            "hookSpecificOutput", {}).get("systemMessage", "")
+        check("silent when the briefing fits", "cut off" not in quiet)
+        check("no message when it fits", not qmsg, qmsg[:120])
+        check("injects all of it", "line 120" in quiet)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_project_sets_its_own_briefing_limit():
+    """A fixed 150 is wrong one project later.
+
+    The user's objection, in their words: "for a long long session on a
+    project which is essentially a bigger project can't easily have a 150
+    lines briefing squeeze into it." They are right about the symptom. The
+    answer is not a bigger fixed number -- the briefing is injected verbatim
+    into every session, so every line is a cost paid forever -- but a number
+    the project picks and can see in its own config file. See ADR-0064.
+    """
+    print("\nThe cap is the project's to set")
+    d = make_repo()
+    try:
+        _long_briefing(d, 190)
+        (d / ".ledger.json").write_text(
+            json.dumps({"state_max_lines": 300}), encoding="utf-8")
+        out, _e, _c = run_hook("session_start.py",
+                               {"cwd": str(d), "hook_event_name": "SessionStart"})
+        ctx = context_of(out)
+        msg = (as_json(out) or {}).get(
+            "hookSpecificOutput", {}).get("systemMessage", "")
+        check("honours a raised limit", "line 190" in ctx)
+        check("and then has nothing to warn about", "cut off" not in ctx)
+        check("and says nothing to the user", not msg, msg[:120])
+
+        # Lowered, the same file is cut at the project's number, not ours.
+        (d / ".ledger.json").write_text(
+            json.dumps({"state_max_lines": 60}), encoding="utf-8")
+        out, _e, _c = run_hook("session_start.py",
+                               {"cwd": str(d), "hook_event_name": "SessionStart"})
+        ctx = context_of(out)
+        check("honours a lowered limit", "line 060" in ctx and "line 061" not in ctx)
+        check("reports against the project's number", "first 60" in ctx, ctx[:300])
+
+        # A value that cannot be used reads as absent, like the rest of the
+        # config: a typo in a config file must not change where the file is cut
+        # without saying so, and must never stop a session.
+        for bad in (0, -5, True, "lots", None, [160]):
+            (d / ".ledger.json").write_text(
+                json.dumps({"state_max_lines": bad}), encoding="utf-8")
+            out, _e, c = run_hook("session_start.py",
+                                  {"cwd": str(d), "hook_event_name": "SessionStart"})
+            ctx = context_of(out)
+            check(f"unusable limit {bad!r} falls back to the default",
+                  c == 0 and "line 150" in ctx and "line 151" not in ctx, ctx[:120])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_stop_gate_catches_a_briefing_that_grew_this_session():
+    """The start-of-session notice is a turn too early to see this.
+
+    A session that adds to the briefing had already read it, so the only
+    place the growth can be caught is at the end. ADR-0003: a rule that
+    depends on an agent remembering a sentence is the kind that fails -- and
+    this defect happened exactly that way, to this project, while the project
+    was being written.
+    """
+    print("\nThe Stop gate sees the briefing grow")
+    d = make_repo()
+    try:
+        commit_all(d)
+        payload = {"cwd": str(d), "hook_event_name": "Stop"}
+        run_hook("session_start.py", {**payload, "hook_event_name": "SessionStart"})
+
+        _long_briefing(d, 175)
+        out, _e, _c = run_hook("stop_gate.py", payload)
+        ctx = context_of(out)
+        check("warns at the end of the session", "grown past" in ctx, ctx[:200])
+        check("counts the file", "175 lines" in ctx)
+        check("counts what nobody reads", "25 line(s)" in ctx)
+        check("names the raise", '"state_max_lines": 200' in ctx)
+        check("names the split", "numbered record" in ctx)
+        check("forbids deleting the overflow", "Do not delete the overflow" in ctx)
+
+        # Once per situation, not once per turn.
+        out, _e, _c = run_hook("stop_gate.py", payload)
+        check("does not repeat on the next turn", "grown past" not in context_of(out))
+
+        # Grown again is a new situation, and says so again.
+        _long_briefing(d, 220)
+        out, _e, _c = run_hook("stop_gate.py", payload)
+        check("speaks again when it grows further",
+              "grown past" in context_of(out))
+
+        # Back inside the cap and the gate has nothing to say.
+        _long_briefing(d, 40)
+        out, _e, _c = run_hook("stop_gate.py", payload)
+        check("quiet once it fits", "grown past" not in context_of(out))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_one_number_governs_the_cap_everywhere():
+    """There were two, and they disagreed.
+
+    `STATE_MAX_LINES = 150` was what the Stop gate told people to keep the
+    file under; `MAX_STATE_LINES = 160` in the injector was where it was
+    actually cut. A briefing could sit inside the limit it had been told
+    about and still lose its last ten lines. A limit nobody can state
+    exactly is not a limit.
+    """
+    print("\nOne cap, not two")
+    start = (SCRIPTS / "session_start.py").read_text(encoding="utf-8")
+    gate = (SCRIPTS / "stop_gate.py").read_text(encoding="utf-8")
+    shared = (SCRIPTS / "_ledger.py").read_text(encoding="utf-8")
+    check("the second constant is gone",
+          "MAX_STATE_LINES" not in start)
+    check("the injector asks the project",
+          "L.state_max_lines(payload)" in start)
+    check("the gate asks the project",
+          "L.state_max_lines(payload)" in gate)
+    check("the gate quotes no number of its own",
+          "L.STATE_MAX_LINES" not in gate)
+    check("one default, in one place",
+          shared.count("STATE_MAX_LINES = 150") == 1)
+
+
 def test_messages_name_the_projects_own_files():
     """Hook messages printed the default filenames even at a project that
     adopted different ones, sending the reader to a file that does not exist.
@@ -3450,6 +3624,10 @@ def main():
               test_configured_paths_cannot_leave_the_project,
               test_config_of_the_wrong_shape_is_not_fatal,
               test_session_start_caps_what_it_injects,
+              test_a_briefing_over_the_cap_is_never_cut_in_silence,
+              test_the_project_sets_its_own_briefing_limit,
+              test_the_stop_gate_catches_a_briefing_that_grew_this_session,
+              test_one_number_governs_the_cap_everywhere,
               test_messages_name_the_projects_own_files,
               test_installed_project_is_not_told_to_backfill,
               test_history_with_no_recoverable_reasoning,

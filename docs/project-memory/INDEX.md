@@ -74,6 +74,7 @@ What was chosen, and why.
 | [ADR-0061](decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md) | Every file ends the adoption in exactly one of three states | accepted | 2026-12-12 |
 | [ADR-0062](decisions/ADR-0062-the-stop-gate-speaks-where-the-ledger-is-missing.md) | The Stop gate speaks where the ledger is missing | accepted | 2026-12-12 |
 | [ADR-0063](decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md) | A mid-session install cannot be noticed from inside a hook | accepted | 2026-12-12 |
+| [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md) | The briefing cap is the project's, and never cuts in silence | accepted | 2026-12-12 |
 
 
 ## Rejections

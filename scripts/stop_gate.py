@@ -86,7 +86,53 @@ def missing_briefing_warning(cwd, payload):
     if already_reported(cwd, "last-briefing", str(n), payload):
         return None
     return BRIEFING_MESSAGE.format(
-        n=n, state=L.path_for("briefing", payload).name, cap=L.STATE_MAX_LINES)
+        n=n, state=L.path_for("briefing", payload).name,
+        cap=L.state_max_lines(payload))
+
+
+OVERLONG_MESSAGE = """The briefing has grown past what a session is given: {rel} is {total} lines, and the first {cap} are injected.
+
+So {missing} line(s) at the end of it reach no session at all -- and the end of
+that file is where this project puts the pointers: the constraints, the open
+questions, the next step. Nothing is lost from the repository; every record is
+still on disk. What is lost is the signposting a cold start runs on, which is
+the one job the briefing has.
+
+Two ways out, and it is the user's choice, not yours:
+
+- raise the limit -- `"state_max_lines": {suggest}` in `.ledger.json`, paid in
+  tokens on every session from here on;
+- move the part that has become history into a numbered record or the journey
+  file, which are read on demand.
+
+Do not delete the overflow to make the number fit.
+"""
+
+
+def briefing_length_warning(cwd, payload):
+    """A briefing grown longer than a session is given.
+
+    Checked at the end of a session as well as at the start of one, because
+    this is where it grows: a session that adds to the briefing had already
+    read it, so the start-of-session notice is a turn too early to have seen
+    what this turn did. ADR-0003 -- a rule that depends on an agent
+    remembering a sentence is the kind that fails.
+
+    Re-reported when the count changes, so a file still growing says so again
+    rather than being silenced by the first warning.
+    """
+    state = L.path_for("briefing", payload)
+    if not state.is_file():
+        return None
+    cap = L.state_max_lines(payload)
+    total = L.count_lines(state)
+    if total <= cap:
+        return None
+    if already_reported(cwd, "last-overlong", str(total), payload):
+        return None
+    return OVERLONG_MESSAGE.format(
+        rel=L.rel_path("briefing", payload), total=total, cap=cap,
+        missing=total - cap, suggest=L.suggested_max_lines(total))
 
 
 def changed_files(cwd, payload=None):
@@ -436,6 +482,7 @@ def body():
     # they now run first and unconditionally.
     warnings = [w for w in (orphan_warning(cwd, payload),
                             missing_briefing_warning(cwd, payload),
+                            briefing_length_warning(cwd, payload),
                             frozen_warning(cwd, files, payload),
                             unrecorded_warning(cwd, files, payload),
                             store_summary_warning(cwd, files, payload)) if w]

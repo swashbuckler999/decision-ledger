@@ -1,5 +1,6 @@
 {
   "version": 1,
   "changelog_order": "oldest-first",
-  "notes": "This repo's own CHANGELOG.md was written oldest-first before the default flipped to newest-first in ADR-0011. Declared explicitly so the file stays internally consistent rather than growing from both ends."
+  "state_max_lines": 200,
+  "notes": "This repo's own CHANGELOG.md was written oldest-first before the default flipped to newest-first in ADR-0011. Declared explicitly so the file stays internally consistent rather than growing from both ends. state_max_lines is raised from the default 150 because this project's own briefing outgrew it (177 lines) -- see ADR-0064; the extra lines are a token cost paid on every session, knowingly."
 }

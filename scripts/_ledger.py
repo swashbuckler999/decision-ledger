@@ -20,6 +20,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 CONFIG_NAME = ".ledger.json"
+
+# Default briefing length. A project raises it in `.ledger.json`, because the
+# right number is the project's to pick, not ours -- see ADR-0064.
 STATE_MAX_LINES = 150
 
 # Every path the ledger knows about, relative to the project root. A project
@@ -157,6 +160,56 @@ def config(payload=None):
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
+
+
+def state_max_lines(payload=None):
+    """How many briefing lines this project injects into a session.
+
+    One number, read from `.ledger.json`, used by the injector and by the
+    Stop gate alike. There were two for a while -- 150 in the advice the gate
+    printed, 160 in the code that actually cut the file -- so a briefing could
+    sit inside the limit it had been told about and still lose its last ten
+    lines. A limit nobody can state exactly is not a limit.
+
+    Why it is settable at all: the briefing is injected verbatim into every
+    session, so each line is a cost paid forever, and a cap is the only thing
+    that keeps the entry point from becoming the history. But a fixed number
+    is wrong one project later. The owner of a large project sets their own
+    and can see in this file what they are paying.
+
+    An unusable value reads as absent, like the rest of the config. `True` is
+    an int in Python and would mean a one-line briefing, so it is excluded by
+    name.
+    """
+    value = config(payload).get("state_max_lines")
+    if isinstance(value, bool):
+        return STATE_MAX_LINES
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value)
+    if isinstance(value, int) and value > 0:
+        return value
+    return STATE_MAX_LINES
+
+
+def count_lines(path):
+    """Total lines in a file, 0 if it cannot be read.
+
+    Needed next to `head()`: a hook that only ever sees the first n lines
+    cannot tell a file that fits from one that was cut.
+    """
+    try:
+        return len(path.read_text(encoding="utf-8-sig", errors="replace").splitlines())
+    except Exception:
+        return 0
+
+
+def suggested_max_lines(total):
+    """A round number above `total`, for the raise-the-limit suggestion.
+
+    Rounded up rather than exact, so the advice does not have to be followed
+    again on the next line added.
+    """
+    return ((int(total) // 50) + 1) * 50
 
 
 def _mapping(payload, key):

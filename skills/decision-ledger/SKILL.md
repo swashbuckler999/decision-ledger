@@ -182,10 +182,16 @@ nobody chose it, so it fits none of the three record types. It is append-only
 and never deleted; when one stops applying, mark it `LIFTED` with the date
 rather than removing it.
 
-`00-PROJECT-STATE.md` is the only mutable file and it is **capped at 150 lines**.
-It is the cold-start entry point; a state file that grows into a history is a
-state file nobody reads. When it approaches the cap, move detail out into the
-numbered records and leave a pointer.
+`00-PROJECT-STATE.md` is the only mutable file and it is **capped at 150
+lines**, or at whatever `"state_max_lines"` in `.ledger.json` says. The cap is
+not advice: that is how much of the file a session is actually given, and the
+rest of it is never read. It is the cold-start entry point; a state file that
+grows into a history is a state file nobody reads.
+
+When it goes over, the hooks say so -- at the start of a session and at the
+end of one. Either move the part that has become history out into the numbered
+records and leave a pointer, or raise the limit for this project and accept
+the tokens. Never delete the overflow to make the number fit.
 
 ## Handling diversions
 

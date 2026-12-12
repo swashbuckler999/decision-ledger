@@ -1237,3 +1237,74 @@ could express the alternative: a file with no state stayed live, and a project
 with notes got silence. Every step was the coded behaviour. That is now the
 failure mode this project treats as most serious — not a wrong write, but a
 default that nobody decided on.
+
+## 2026-12-12 — the objection that found a third silent failure
+
+The owner read the 150-line cap on `00-PROJECT-STATE.md` and pushed back on
+the number:
+
+> I have a objection of one file where the line limit is 150. There should be
+> a logic - for a long long session on a project which is essentially a bigger
+> project can't easily have a 150 lines briefing squeeze into it. You don't
+> have to agree with me. Please correct me if I am wrong, or I have missed
+> something which I have explain against my present thought with reasoning!!!
+
+They were right, and this repository was the proof: three weeks old, and its
+briefing had been compressed four times in one day — 202 lines down to 177 —
+surviving only because every bullet names the ADR holding the detail. A
+two-year project with eight subsystems cannot do that, and telling its owner
+to write less is telling them to lose things.
+
+But checking the objection turned up something worse than the number.
+`session_start.py` called `head(state, 160)` and said nothing. There was no
+warning anywhere — I grepped for one. So this repository's briefing had been
+reaching every session seventeen lines short for two days, and no session,
+hook or test would ever have mentioned it. Two constants disagreed as well:
+the Stop gate told people to keep the file under 150 while the injector cut at
+160, so a briefing could obey the limit it had been told about and still lose
+its tail.
+
+The owner's second message set the rest of the shape:
+
+> But instead of doing anything which can loose the context let it run. It is
+> a briefing of the work, right? We have all others documents which are
+> capturing and maintaining all the details, right? Nothing is lost - just the
+> briefing is getting truncated, which is bad, right?
+
+Also right, and the distinction matters. Nothing is lost from the repository:
+every record is on disk and in git, and the briefing holds no unique content
+by design. What is lost is orientation at the start of a session. The briefing
+is the only file injected — everything else is read on demand — and the end of
+it is where this project puts the pointers: the constraints, the open
+questions, the next step. A cut takes the signposts and leaves the
+description, so a cold session does not merely lack detail; it does not know
+the detail exists.
+
+**Routes rejected.** Raising the default to 300 and leaving the rest alone
+fixes this repository and leaves the defect: with a 300-line default a
+400-line briefing is cut exactly as silently, and the project that hits it is
+by definition the one with the most to lose. Dropping the cap entirely trades
+a visible failure for an invisible one — the briefing grows into the history
+the file exists not to be, and the cost arrives as a slightly larger bill
+every session instead of as a message somebody reads. Clamping a configured
+value to an upper bound was also turned down: a typo of `1600` for `160` would
+then be silently corrected, which is the behaviour the whole record exists to
+remove.
+
+**What shipped instead** (ADR-0064): one limit, read from `"state_max_lines"`
+in `.ledger.json`, defaulting to 150; the overflow reported at SessionStart in
+both the injected context and the message the user sees; the same warning at
+the Stop gate, because that is where the file actually grows and a session
+that lengthened it had already read it; and both messages naming the split
+first — move what has become history into a record — with the raise second and
+deletion never. This repository now sets 200, with the reason in its config.
+
+**The third of a kind, and the pattern is now explicit.** The silent install
+(ADR-0057), the undefined file state (ADR-0061) and this are the same bug at
+three altitudes. Nothing crashed. Nothing was logged. An outcome nobody would
+have chosen was reached because no code could express the alternative: a
+project with notes got silence, a file with no state stayed live, a briefing
+over the limit was quietly halved. In all three the system looked exactly as
+it does when working. That is the failure class this project now treats as the
+most serious, and the test for a fix is no longer "does it behave correctly"
+but "could anyone tell if it did not".

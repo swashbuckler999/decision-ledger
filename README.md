@@ -281,7 +281,7 @@ no re-evaluation trigger can never be revisited honestly, only overturned.
 ```
 docs/project-memory/
 │
-├── 00-PROJECT-STATE.md   ← the entry point · the only mutable file · ≤150 lines
+├── 00-PROJECT-STATE.md   ← the entry point · the only mutable file · ≤150 lines*
 ├── INDEX.md                generated map of every record
 ├── CHANGELOG.md            dated, append-only
 ├── JOURNEY.md              the narrative — including what was thrown away
@@ -291,6 +291,14 @@ docs/project-memory/
 ├── rejections/           REJ-0001 …   what was turned down, and why
 └── change-requests/      CR-0001  …   what changed, and the blast radius
 ```
+
+\* The briefing is injected verbatim into every session, so its length is a
+cost paid every time — which is why there is a limit at all. 150 lines is the
+default, not a rule: raise it with `"state_max_lines"` in `.ledger.json` and
+you can see in that file what you are paying for. Go over the limit and the
+plugin says so, at the start of the session and at the end of it, naming how
+many lines are reaching nobody. It will not quietly hand a session most of a
+briefing.
 
 > [!IMPORTANT]
 > `00-PROJECT-STATE.md` is the only file that gets rewritten, and **nothing is
@@ -570,7 +578,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**512 checks**, dependency-free. Each one drives a hook with the JSON payload
+**551 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -629,7 +637,7 @@ built and thrown away.
 
 > **v0.2.0 — early, and specific about why.**
 >
-> **Covered:** 512 unit checks and a 25-check session replay. Read-only passes
+> **Covered:** 551 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —

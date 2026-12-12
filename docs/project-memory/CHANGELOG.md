@@ -129,3 +129,8 @@ carries the reasoning.
 - 2026-12-12 **REJ-0011** Create the ledger beside established notes before the handover is approved - `docs/project-memory/rejections/REJ-0011-create-the-ledger-beside-established-notes-befor.md`
 - 2026-12-12 ADR-0045 superseded by ADR-0057; ADR-0055 superseded by ADR-0060; ADR-0009 amended by ADR-0061; REJ-0009's scope settled
 - 2026-12-12 v0.2.0 released - the plugin starts by itself, after an audit found it never had - `docs/RELEASES.md`
+- 2026-12-12 **ADR-0064** The briefing cap is the project's, and never cuts in silence - `docs/project-memory/decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md`
+- 2026-12-12 Fixed: the briefing was cut at 160 lines with no notice to anyone, while two constants disagreed about the limit (150 vs 160) - one cap now, reported at SessionStart and at Stop (ADR-0064)
+- 2026-12-12 Added: `"state_max_lines"` in `.ledger.json` - the briefing limit is the project's, defaulting to 150 (ADR-0064)
+- 2026-12-12 This repo set its own limit to 200: its briefing was 177 lines, 17 of them reaching no session for two days (ADR-0064)
+- 2026-12-12 ADR-0005 amended by ADR-0064 - the cap stands, the number is no longer ours and the cut is no longer silent
