@@ -121,7 +121,7 @@ billed, with a ceiling expressed in the same units. **Met.** The figure is
 decisions-in-force list is injected whole and grows monotonically, which is
 item 6 below rather than part of this one.
 
-### 3. Finish the concurrency question
+### 3. Finish the concurrency question -- done 2026-12-15 (ADR-0074)
 
 There is a live intermittent failure in
 `test_concurrent_records_get_distinct_ids`, roughly one run in seven, with id
@@ -135,7 +135,15 @@ cannot be created, the plugin records anyway. That is a choice, and it should
 be a recorded one.
 
 *Done when:* the flake is reproduced with its cause named, and the matrix runs
-in the suite.
+in the suite. **Met, and it was two faults, not one.** Allocation livelocked
+because its collision resolution was symmetric (7 rounds in 8 at 25 writers;
+ids never collided, so it refused to write rather than corrupting). And
+`exclusive` treated a Windows delete-pending `PermissionError` as an
+unwritable directory and ran unlocked -- 5.3% of contended acquisitions,
+measured, which is the one-in-seven. Allocation is now locked, contention is
+retried instead of conceded, `os.replace` retries briefly, and the matrix is
+in the suite. Five consecutive clean full-suite runs; 10/25/50 writers clean
+by hand. The availability trade-off is kept and is now recorded.
 
 ### 4. Validate Plan Mode and count the prompts
 

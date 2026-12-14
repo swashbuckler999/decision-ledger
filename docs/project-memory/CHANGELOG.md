@@ -161,3 +161,4 @@ carries the reasoning.
 - 2026-12-15 **ADR-0071** Measure the context in tokens, with an estimator rather than a dependency - `docs/project-memory/decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md`
 - 2026-12-15 **ADR-0072** The ledger informs the agent, it does not authorise it - `docs/project-memory/decisions/ADR-0072-the-ledger-informs-the-agent-it-does-not-authori.md`
 - 2026-12-15 **ADR-0073** Redact where the plugin reads, check where it cannot - `docs/project-memory/decisions/ADR-0073-redact-where-the-plugin-reads-check-where-it-can.md`
+- 2026-12-15 **ADR-0074** Lock the id allocation, and stop mistaking contention for a read-only disk - `docs/project-memory/decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md`

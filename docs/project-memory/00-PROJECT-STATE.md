@@ -30,7 +30,7 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 642 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 652 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -200,7 +200,14 @@ the user's own words.
   Hit while compacting this briefing on 2026-12-15: four of the five reports
   were wrap artefacts, each cleared by rewording or rewrapping the record that
   already carried the substance. A guard that cries wolf teaches people to
-  wave it through, which is the opposite of what it is for. Not yet decided
+  wave it through, which is the opposite of what it is for. Hit again the
+  same day while closing the concurrency flake: the substance was genuinely
+  in ADR-0074 and the guard still reported two lines, cleared only by
+  re-wrapping the record to the briefing's own line breaks. Then a third time,
+  on this very bullet: re-wrapping the sentence you are reading made the guard
+  report a line whose words were still in this same file two lines further
+  down. Three times in one day, and the third was not even content moving
+  between files. Not yet decided
   whether to compare on a window of words rather than a line.
 - Are the mining weights in ADR-0016 too parochial? They are tuned on one
   developer's 82 projects, the same concern already noted against ADR-0011.
@@ -232,14 +239,11 @@ the user's own words.
 - Four live sessions, four sets of defects, and the rate is not dropping. The
   fourth came from two correct fixes interacting. How many clean runs are
   enough before submitting to the directory?
-- The concurrency test's one-in-seven failure is undiagnosed and did not
-  reproduce in seventeen full-suite runs on 2026-12-12; the obvious candidate
-  was tested and ruled out. See ADR-0044 Diversions. **It now has a first
-  suspect**: record-id allocation, whose create-write-changelog sequence is
-  not atomic and whose retry loop is bounded at eight (ADR-0068). Untested
-  against the flake so far, and an external run of five writers ten times
-  over did not reproduce it either -- which clears nothing, being the same
-  shape as the test that flakes here.
+- The concurrency flake is diagnosed, fixed and closed (ADR-0074):
+  a symmetric collision yield in id allocation, and a lock that
+  silently stopped being a lock on 5.3% of contended Windows
+  acquisitions. Five clean full-suite runs; 10/25/50 writers clean.
+  Still untested on macOS and Linux.
 - Settled, kept as a trap for the unwary: `claude plugin validate --strict`
   is **expected to fail here**, because this repository is a project and a
   plugin sharing one root. `python tests/check_manifest_warnings.py` is the

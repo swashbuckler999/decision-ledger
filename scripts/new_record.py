@@ -177,8 +177,55 @@ def main():
     # the same filename, where one silently replaced the other, or two
     # filenames under one number. O_EXCL makes the filesystem pick the winner,
     # and the loser re-reads and takes the next free number.
+    # Under a lock, for the same reason the changelog write is: scanning for
+    # the highest id and then creating the file is a read-modify-write, and
+    # two writers doing it at once both computed the same number. The O_EXCL
+    # loop below stopped that becoming two records under one id, but it
+    # resolved the collision symmetrically -- both parties saw the other's
+    # file, both unlinked their own, and both retried onto the same number.
+    # Measured at 25 concurrent writers: 7 rounds in 8 had at least one
+    # "could not allocate a free adr id after 8 attempts". Ids stayed unique
+    # throughout, so this was never corruption; it was a refusal to write.
+    #
+    # The symmetric yield is kept as the unlocked fallback precisely because
+    # it fails safe: when no lock can be taken, refusing beats two records
+    # under one number. An asymmetric tie-break would livelock less and
+    # occasionally duplicate an id, which is the wrong trade. ADR-0074.
     rid = path = None
-    for _attempt in range(8):
+    with L.exclusive(folder):
+        rid, path = _allocate(kind, folder, slug, bare)
+    if path is None:
+        print(f"could not allocate a free {kind} id after {ATTEMPTS} attempts",
+              file=sys.stderr)
+        return 1
+
+    path.write_text(
+        BODIES[kind].format(rid=rid, title=title, date=L.today()),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    L.add_changelog_entry(
+        L.changelog_entry(
+            date=L.today(), id=rid, title=title,
+            path=path.relative_to(L.project_dir()).as_posix(),
+        )
+    )
+    print(path)
+    return 0
+
+
+ATTEMPTS = 24
+
+
+def _allocate(kind, folder, slug, bare):
+    """Claim the next free id and create its (empty) file. Caller holds the lock.
+
+    Still a loop even under the lock: the lock can be absent -- an unwritable
+    directory, or contention that outlasts its deadline -- and then this is
+    the only thing standing between two sessions and one id.
+    """
+    for _attempt in range(ATTEMPTS):
         num = L.next_id(kind)
         # The id inside the record stays ADR-0003 so the index and
         # cross-references are stable; only the filename follows the folder's
@@ -202,27 +249,8 @@ def main():
         if clash:
             candidate.unlink()
             continue
-        path = candidate
-        break
-    else:
-        print(f"could not allocate a free {kind} id after 8 attempts",
-              file=sys.stderr)
-        return 1
-
-    path.write_text(
-        BODIES[kind].format(rid=rid, title=title, date=L.today()),
-        encoding="utf-8",
-        newline="\n",
-    )
-
-    L.add_changelog_entry(
-        L.changelog_entry(
-            date=L.today(), id=rid, title=title,
-            path=path.relative_to(L.project_dir()).as_posix(),
-        )
-    )
-    print(path)
-    return 0
+        return rid, candidate
+    return None, None
 
 
 if __name__ == "__main__":

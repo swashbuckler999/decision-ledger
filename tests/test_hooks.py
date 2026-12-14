@@ -4179,6 +4179,138 @@ def test_a_planted_secret_does_not_reach_a_record():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_concurrency_matrix():
+    """The wider matrix the external review asked for, and the flake's cause.
+
+    `test_concurrent_records_get_distinct_ids` failed about one run in seven
+    with five writers and the cause untested. It was two faults, both found
+    by reading and then measured:
+
+    1. Allocation was a read-modify-write with no lock, and its collision
+       resolution was symmetric -- both writers saw the other's file, both
+       unlinked their own, both retried onto the same number. At 25 writers,
+       7 rounds in 8 produced "could not allocate a free adr id after 8
+       attempts". Ids stayed unique throughout: this was a refusal to write,
+       never corruption.
+    2. `exclusive` treated any OSError that was not FileExistsError as an
+       unwritable directory and ran the read-modify-write UNLOCKED. Measured
+       on Windows: 5.3% of contended acquisitions (490 of 9,294) raise
+       PermissionError instead, because a just-unlinked lock sits in a
+       delete-pending state and Windows answers ERROR_ACCESS_DENIED. 5.3% per
+       acquisition across five writers is the one-in-seven that was seen.
+
+    See ADR-0074. The counts here are kept modest so the suite stays quick;
+    10/25/50 were run by hand against the fix and were clean.
+    """
+    print("\nConcurrency matrix")
+    import threading
+    import importlib
+    sys.path.insert(0, str(SCRIPTS))
+    L = importlib.import_module("_ledger")
+
+    # --- More writers than the original five. ---
+    writers = 12
+    d = make_repo()
+    try:
+        env = dict(os.environ, LEDGER_PROJECT_DIR=str(d))
+        outcomes = []
+
+        def go(i):
+            p = subprocess.run([sys.executable, str(SCRIPTS / "new_record.py"),
+                                "adr", f"Matrix choice {i}"],
+                               capture_output=True, text=True, env=env, timeout=120)
+            outcomes.append((p.returncode, p.stderr))
+
+        threads = [threading.Thread(target=go, args=(i,)) for i in range(writers)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+
+        failures = [e for rc, e in outcomes if rc != 0]
+        check(f"{writers} concurrent writers all succeeded", not failures,
+              " || ".join(" ".join(f.split()) for f in failures)[:400])
+        made = sorted((d / "docs" / "project-memory" / "decisions").glob("*.md"))
+        nums = [L_record_number(x.stem) for x in made]
+        check("no two records share an id", len(set(nums)) == len(nums), str(nums))
+        check("one file per writer", len(made) == writers,
+              f"{len(made)} of {writers}")
+        cl = d / "docs" / "project-memory" / "CHANGELOG.md"
+        entries = [ln for ln in cl.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        check("every record got a changelog entry", len(entries) == len(made),
+              f"{len(made)} records, {len(entries)} entries")
+        check("no temp file survived",
+              not list((d / "docs" / "project-memory").glob("*.ledger-tmp")), "")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    # --- A lock left behind by a process that died is stolen once stale. ---
+    d = make_repo()
+    try:
+        folder = d / "docs" / "project-memory" / "decisions"
+        stale = folder.with_name(folder.name + ".ledger-lock")
+        stale.write_text("", encoding="utf-8")
+        os.utime(stale, (time.time() - 600, time.time() - 600))
+        env = dict(os.environ, LEDGER_PROJECT_DIR=str(d))
+        p = subprocess.run([sys.executable, str(SCRIPTS / "new_record.py"),
+                            "adr", "After a crash"],
+                           capture_output=True, text=True, env=env, timeout=120)
+        check("a stale lock does not wedge the ledger", p.returncode == 0,
+              " ".join((p.stderr or "").split())[:200])
+        check("and the record was written",
+              len(list(folder.glob("*.md"))) == 1,
+              str([x.name for x in folder.glob("*.md")]))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    # --- A fresh lock is waited for, not walked past. This is fault 2: the
+    #     failure was never a timeout, it was giving up instantly and writing
+    #     unlocked, which no timing test would have caught. ---
+    d = make_repo()
+    try:
+        target = d / "docs" / "project-memory" / "CHANGELOG.md"
+        lock = target.with_name(target.name + ".ledger-lock")
+        fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        released = []
+
+        def release():
+            time.sleep(0.4)
+            os.close(fd)
+            lock.unlink()
+            released.append(time.time())
+
+        th = threading.Thread(target=release)
+        th.start()
+        start = time.time()
+        with L.exclusive(target, timeout=10.0):
+            acquired = time.time()
+        th.join()
+        check("a held lock is waited for rather than ignored",
+              released and acquired >= released[0],
+              f"acquired after {acquired - start:.2f}s, released at "
+              f"{(released[0] - start) if released else -1:.2f}s")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    # --- An unwritable target still reports, and leaves no temp file. The
+    #     availability trade-off is kept: it is taken after the deadline, not
+    #     on the first odd errno. ---
+    d = make_repo()
+    try:
+        missing = d / "no-such-dir" / "CHANGELOG.md"
+        raised = False
+        try:
+            L._write_atomic(missing, "x\n")
+        except Exception:
+            raised = True
+        check("an unwritable target reports rather than failing silently", raised, "")
+        check("and leaves no temp file behind",
+              not list(d.glob("**/*.ledger-tmp")),
+              str(list(d.glob("**/*.ledger-tmp"))))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -4225,6 +4357,7 @@ def main():
               test_context_is_measured_in_the_unit_it_is_charged_in,
               test_injected_ledger_content_says_where_it_came_from,
               test_a_planted_secret_does_not_reach_a_record,
+              test_concurrency_matrix,
               test_messages_name_the_projects_own_files,
               test_installed_project_is_not_told_to_backfill,
               test_history_with_no_recoverable_reasoning,

@@ -1511,3 +1511,49 @@ One detail worth keeping. Every secret in the test is concatenated at
 runtime. A literal would have been a credential-shaped string committed to a
 public repository -- tripping push protection, and making this repository's
 history an instance of exactly what the feature exists to prevent.
+
+## 2026-12-15 -- the flake was two bugs, and reading found both
+
+The one-in-seven concurrency failure had been open for days with id
+allocation as the named suspect and the suspicion untested. An earlier
+session of mine made it worse: it ran the suite in a background loop while
+editing the very scripts under test, which invalidated those runs and
+produced a spurious failure. The hunt was abandoned there.
+
+This time it was read first, run second, and that order was the whole
+difference. Both faults were visible in the source.
+
+The first is the one worth remembering. The `O_EXCL` allocation loop was
+written deliberately, with a comment naming the exact race it existed to
+prevent -- and it did prevent that race. Two writers with different titles
+both succeed at `O_EXCL`, because the filenames differ; both then see the
+other's file under their number, and **both unlink their own and retry onto
+the same number**. A guard can be completely correct about the danger it
+names and still be the thing that fails, by resolving it in a way that
+cannot terminate.
+
+The second was in a different function from the one the traceback pointed
+at. `exclusive` waited on `FileExistsError` and treated every other `OSError`
+as an unwritable directory, carrying on **unlocked**. On Windows a lock the
+previous holder just unlinked sits in a delete-pending state and the OS
+answers `ERROR_ACCESS_DENIED`. Twelve threads contending for four seconds:
+8,804 correct waits, 490 silent lock drops. 5.3%, which across five writers
+is the one-in-seven exactly.
+
+The reviewer's five-writers-ten-times run reproduced nothing and that was
+read as evidence of nothing, correctly: 25 writers reproduced it 7 rounds in
+8 on the first attempt. The rate is a function of contention, so the
+reproduction had to raise contention rather than repeat the same test harder.
+
+The most useful number in the whole exercise was `ids: 0` -- not one
+duplicate id in any failing round. That is what separated the two faults: a
+livelock refuses to write, a dropped lock corrupts a different file. Without
+it the first fault would have looked like a safety bug and been fixed the
+wrong way.
+
+One route was considered and rejected: breaking the livelock with an
+asymmetric tie-break, lowest filename wins. It livelocks less and
+occasionally lets both writers keep their file, when they scanned at
+different moments and saw different sets -- two records under one id. The
+symmetric yield stays as the unlocked fallback precisely because refusing to
+write is the right way to fail.

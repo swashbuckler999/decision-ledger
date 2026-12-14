@@ -1097,7 +1097,21 @@ def _write_atomic(path, text):
     try:
         with tmp.open("w", encoding="utf-8", newline="") as fh:
             fh.write(text)
-        os.replace(tmp, path)
+        # os.replace is atomic but not unconditional: on Windows it raises
+        # ERROR_ACCESS_DENIED while any other handle holds the destination
+        # open, and the holder need not be another writer -- a reader, an
+        # indexer or a virus scanner will do. A brief retry costs nothing and
+        # removes a crash that had nothing to do with the caller. The last
+        # attempt is allowed to raise, so a genuinely read-only target still
+        # reports. ADR-0074.
+        for attempt in range(REPLACE_ATTEMPTS):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if attempt == REPLACE_ATTEMPTS - 1:
+                    raise
+                time.sleep(0.05)
     except Exception:
         try:
             tmp.unlink()
@@ -1106,8 +1120,11 @@ def _write_atomic(path, text):
         raise
 
 
+REPLACE_ATTEMPTS = 20
+
+
 @contextlib.contextmanager
-def _exclusive(path, timeout=10.0, stale=30.0):
+def exclusive(path, timeout=10.0, stale=30.0):
     """Hold a lock beside `path` for one read-modify-write.
 
     Unique temp names stopped two concurrent writers from clobbering each
@@ -1146,9 +1163,26 @@ def _exclusive(path, timeout=10.0, stale=30.0):
                     "writing the ledger. Delete it if nothing else is running.")
             time.sleep(0.05)
         except OSError:
-            # The directory may not be writable. Carry on unlocked rather than
-            # refusing to record anything at all.
-            break
+            # NOT necessarily an unwritable directory. Measured on Windows:
+            # 5.3% of contended acquisitions (490 of 9,294) raise
+            # PermissionError rather than FileExistsError, because a lock the
+            # previous holder has just unlinked sits in a delete-pending state
+            # and Windows answers ERROR_ACCESS_DENIED for it. Breaking out
+            # here treated that transient collision as a permanent condition
+            # and ran the read-modify-write UNLOCKED -- which is the
+            # one-in-seven flake: two unlocked writers, one os.replace onto a
+            # file the other holds open, PermissionError and a lost changelog
+            # entry. 5.3% per acquisition with five writers is the rate that
+            # was being seen.
+            #
+            # So this is now treated as contention and retried. The
+            # availability trade-off is kept, but it is only taken once the
+            # deadline has actually passed rather than on the first odd
+            # errno: when the lock genuinely cannot be created, recording
+            # unlocked still beats refusing to record. ADR-0074.
+            if time.time() > deadline:
+                break
+            time.sleep(0.05)
     try:
         yield
     finally:
@@ -1161,6 +1195,10 @@ def _exclusive(path, timeout=10.0, stale=30.0):
                 lock.unlink()
             except OSError:
                 pass
+
+
+# Was private until record allocation needed the same lock (ADR-0074).
+_exclusive = exclusive
 
 
 def dominant_newline(text):
@@ -1256,7 +1294,7 @@ def add_changelog_entry(text, payload=None):
     """
     path = path_for("changelog", payload)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with _exclusive(path):
+    with exclusive(path):
         return _add_changelog_entry_locked(text, payload)
 
 
