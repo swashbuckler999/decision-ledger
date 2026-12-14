@@ -30,7 +30,7 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 616 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 622 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -174,6 +174,12 @@ the user's own words.
    behind it — claude.ai/settings/plugins/submit
 
 ## Open questions
+
+- Whether a project should be able to declare **who** may write to its ledger,
+  and whether an unreviewed record should be marked in the briefing rather
+  than only framed. ADR-0072 settled what the agent may take from the ledger
+  -- it informs, it does not authorise -- and deliberately left this part
+  open: it needs a second user to exist before it is worth building.
 
 - The decisions-in-force list is injected whole, one line per accepted
   decision, and grows monotonically: ~1,250 tokens for 67 records today

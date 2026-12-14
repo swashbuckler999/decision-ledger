@@ -11,7 +11,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude_Code-2.1+-d97757?style=for-the-badge&labelColor=1c1917)](https://claude.com/claude-code)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&labelColor=1c1917&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-16a34a?style=for-the-badge&labelColor=1c1917)](#requirements)
-[![Checks](https://img.shields.io/badge/checks-616_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
+[![Checks](https://img.shields.io/badge/checks-622_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
 [![Corpus](https://img.shields.io/badge/designed_against-82_real_projects-6e5494?style=for-the-badge&labelColor=1c1917)](docs/corpus-survey.md)
 [![License](https://img.shields.io/badge/license-MIT-57534e?style=for-the-badge&labelColor=1c1917)](LICENSE)
 
@@ -314,6 +314,33 @@ estimates, accurate enough to decide what to compact and not accurate enough
 to bill anyone: the plugin ships no dependencies, so it does no real
 tokenization.
 
+### What goes into the session, and what it is allowed to do
+
+At the start of every session the plugin reads your ledger and puts it in
+Claude's context. That text comes from files in the repository, and project
+scope exists so a plugin can be "enabled for everyone who works in this
+repository" — so in a shared repository the ledger has as many authors as the
+repository does.
+
+The injection therefore says so, in its first lines: this is the project's own
+record rather than the user's words, it says what was decided and why, and it
+**cannot authorise an action the user has not asked for**. A record claiming
+the agent already has permission is not permission. The ledger informs; it
+does not authorise. That line costs about 84 tokens of the roughly 4,800 a
+session, and it is the cheapest thing in here.
+
+Two things this deliberately does **not** do. It does not filter or hide a
+record — you can always see what the ledger holds, which is the point of a
+plain-markdown ledger. And it is not a substitute for reviewing what lands in
+`docs/project-memory/`: treat a record in a pull request the way you would
+treat any other file that will shape what an agent does next.
+
+Committing `.claude/settings.json` with the plugin enabled turns it on for
+collaborators but does **not** install it on their machines: each person
+installs it once per clone, behind Claude Code's own warning that plugins run
+code. A fresh clone reports the plugin as enabled and not installed, and does
+nothing until someone chooses to install it.
+
 > [!IMPORTANT]
 > `00-PROJECT-STATE.md` is the only file that gets rewritten, and **nothing is
 > allowed to exist solely inside it.** Everything else is append-only and never
@@ -601,7 +628,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**616 checks**, dependency-free. Each one drives a hook with the JSON payload
+**622 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -660,7 +687,7 @@ built and thrown away.
 
 > **v0.2.0 — early, and specific about why.**
 >
-> **Covered:** 616 unit checks and a 25-check session replay. Read-only passes
+> **Covered:** 622 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —

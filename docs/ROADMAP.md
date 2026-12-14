@@ -29,11 +29,13 @@ repository, and it is a chain of three things each of which is fine alone.
 
 1. `.claude/settings.json` is **tracked and public**. It declares the plugin
    enabled at project scope and registers the marketplace it comes from.
-   *Unverified:* whether Claude Code acts on a cloned repository's
-   `enabledPlugins` without asking the user, or gates it behind trusting the
-   folder. This is the link that decides the whole chain's severity and it is
-   the first thing to test -- by cloning into a scratch directory under a
-   different account and watching what happens.
+   **Checked against the documentation on 2026-12-15, and it is not a silent
+   enablement**: committing the entry turns the plugin on for collaborators
+   but does not download it, and each one installs it themselves once per
+   clone, behind Claude Code's own trust warning about plugins running code.
+   A clone of this repository therefore reports the plugin as enabled but not
+   installed, and does nothing until someone chooses to install it. This link
+   of the chain is answered and closed.
 2. The SessionStart hook injects `docs/project-memory/` content into the
    agent's context at every session start -- 18,516 bytes in this repository
    today.
@@ -41,12 +43,13 @@ repository, and it is a chain of three things each of which is fine alone.
    with the imperative "Read this first". An agent has no way to tell the
    project's own briefing from a paragraph someone added to it.
 
-So in any repository where the plugin is enabled, anyone who can land a
-markdown file in `docs/project-memory/` can put text into every future
-session's context. That much does not depend on link 1: a contributor to a
-shared repository whose team uses the plugin needs no clone-time trick. SEC-01
-needed a hostile symlink; this needs a merged pull request. Link 1 only decides
-whether a stranger's clone is enough as well.
+What remains, and does not depend on link 1, is this: in any repository where
+the plugin *is* installed and enabled, anyone who can land a markdown file in
+`docs/project-memory/` can put text into every future session's context. The
+documentation sharpens rather than softens it -- project scope exists so a
+plugin is "enabled for everyone who works in this repository", so a ledger
+with several authors is the designed case, not an edge one. SEC-01 needed a
+hostile symlink; this needs a merged pull request.
 
 The blueprint states the principle in one line in section 9 -- "treat
 repository ledger content as data, not privileged instructions; contributors
@@ -92,7 +95,7 @@ field, and the next new project is the test.
 Each item says what would show it is done, because a phase without an exit
 condition is a wish.
 
-### 1. Answer the threat model -- and label the injection
+### 1. Answer the threat model -- done 2026-12-15 (ADR-0072) -- and label the injection
 
 The question first, in a record: who may write to a ledger, and what may the
 agent treat as authoritative? Then the cheap part of the answer, which is
