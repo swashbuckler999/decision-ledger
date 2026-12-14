@@ -1,0 +1,177 @@
+# Roadmap
+
+**Proposed 2026-12-15, against the v0.2.0 reviews. Not yet decided** -- the
+product-direction choices below are the owner's to make, and no record commits
+the project to them. When one is chosen it becomes an ADR and this file points
+at it.
+
+The reviews' own phasing is Phase 0 through 5 (stabilise, safe autonomy,
+decision model, local intelligence, duo/team, enterprise). This file keeps
+their numbering where it is useful and departs from it where the evidence on
+this machine says something different.
+
+## Where the reviews leave us
+
+**Phase 0 closed on 2026-12-15.** Both reproduced findings are fixed with a
+regression test each, PreCompact scope is settled, and the suite is 602 checks
+(ADR-0069). Nothing in either review's P0 remains open.
+
+The reviews are accurate and the v0.2.0 pair is markedly better than the
+December 12 pair: they state the exact archive they read, separate reproduced
+findings from proposed capability, decline to claim a full-suite pass they did
+not get, and explicitly withdraw the earlier permission-model complaint. Their
+roadmap is sound as far as it goes.
+
+## What the reviews did not name
+
+The reviews looked at the plugin. This is about the plugin *plus* this
+repository, and it is a chain of three things each of which is fine alone.
+
+1. `.claude/settings.json` is **tracked and public**. It declares the plugin
+   enabled at project scope and registers the marketplace it comes from.
+   *Unverified:* whether Claude Code acts on a cloned repository's
+   `enabledPlugins` without asking the user, or gates it behind trusting the
+   folder. This is the link that decides the whole chain's severity and it is
+   the first thing to test -- by cloning into a scratch directory under a
+   different account and watching what happens.
+2. The SessionStart hook injects `docs/project-memory/` content into the
+   agent's context at every session start -- 18,516 bytes in this repository
+   today.
+3. **Nothing marks that text as data.** It is injected as prose, and it opens
+   with the imperative "Read this first". An agent has no way to tell the
+   project's own briefing from a paragraph someone added to it.
+
+So in any repository where the plugin is enabled, anyone who can land a
+markdown file in `docs/project-memory/` can put text into every future
+session's context. That much does not depend on link 1: a contributor to a
+shared repository whose team uses the plugin needs no clone-time trick. SEC-01
+needed a hostile symlink; this needs a merged pull request. Link 1 only decides
+whether a stranger's clone is enough as well.
+
+The blueprint states the principle in one line in section 9 -- "treat
+repository ledger content as data, not privileged instructions; contributors
+can edit Markdown records" -- and then files it under enterprise data
+protection. It is not an enterprise concern. It is the threat model, and it is
+the question every other security item depends on: **who may write to a ledger,
+and what is the agent entitled to believe from it?** Until that is answered,
+"not for use in untrusted repositories" is the honest status, and no amount of
+graph or governance work changes it.
+
+## What is actually known about use
+
+Measured on this machine, 2026-12-15, read-only:
+
+| Project | decisions | rejections | change requests | last record |
+|---|---|---|---|---|
+| Skill Development (the plugin) | 70 | 11 | 2 | 2026-12-15 |
+| 3 Candles Entry EA | 16 | 5 | 0 | 2026-12-14 |
+| Freelancing Research | 10 | 3 | 3 | 2026-12-09 |
+| Market SMC Scanner | 8 | 4 | 1 | 2026-12-10 |
+| Volume Footprint Indicator | 4 | 3 | 1 | 2026-12-09 |
+| 530 Marking | 0 | 6 | 2 | 2026-12-12 |
+
+149 records across six projects. Two readings of this matter.
+
+**It is genuinely used.** 68 of those records are in projects other than the
+plugin's own. The briefing's "working skeleton, not yet exercised in anger" is
+now too modest and should be retired.
+
+**It has exactly one user.** Six projects, one person, one machine. There is
+no second human, no shared repository, no second machine and no merge conflict
+anywhere in the evidence. Every record was written by agents working for one
+owner.
+
+Also worth noting: the 0.2.0 handover (ADR-0057) still has not fired anywhere.
+Not because it is unreachable this time -- the ADR-0045 condition that made it
+dead code is gone -- but because all six projects already had a ledger before
+0.2.0 shipped. The feature that 0.2.0 exists for remains untested in the
+field, and the next new project is the test.
+
+## Proposed order
+
+Each item says what would show it is done, because a phase without an exit
+condition is a wish.
+
+### 1. Answer the threat model -- and label the injection
+
+The question first, in a record: who may write to a ledger, and what may the
+agent treat as authoritative? Then the cheap part of the answer, which is
+independent of whichever way it goes: frame the injected briefing so its
+provenance is visible, rather than presenting repository text as instructions.
+Decide separately whether `.claude/settings.json` should stay tracked.
+
+*Done when:* a record answers the question; injected content carries its
+provenance; the README says plainly what a clone of a ledger repository does.
+
+### 2. Make the context cost measurable
+
+The review's "a line limit is not a token budget" is correct and now has a
+number: 18,516 bytes a session, which only grows with the project. ADR-0070
+added a check that the briefing is being *rewritten*; nothing measures what it
+*costs*. Count tokens, report them, and make the ceiling configurable in
+tokens rather than lines.
+
+*Done when:* the injected size is measured and reported in the units that are
+billed, with a ceiling expressed in the same units.
+
+### 3. Finish the concurrency question
+
+There is a live intermittent failure in
+`test_concurrent_records_get_distinct_ids`, roughly one run in seven, with id
+allocation as the first suspect and the suspicion untested. The external
+review's five-writer runs did not reproduce it, which clears nothing, being
+the same shape as the test that flakes. The review's wider matrix -- 10/25/50
+writers, stale locks, a crash mid-write, a paused process -- is the right
+scope, and the flake should be caught by it rather than hunted separately.
+Note the deliberate availability trade-off the review quotes: when the lock
+cannot be created, the plugin records anyway. That is a choice, and it should
+be a recorded one.
+
+*Done when:* the flake is reproduced with its cause named, and the matrix runs
+in the suite.
+
+### 4. Validate Plan Mode and count the prompts
+
+Both documents ask for this and neither could do it: it needs a live Claude
+Code session, which only the owner can run. It is also the cheapest item here,
+and it tests the one design choice both reviews went out of their way to
+defend.
+
+*Done when:* the mode matrix is run once and the prompt counts are recorded,
+whatever they show.
+
+### 5. Secret redaction before storage
+
+Listed P1 in the review and unaddressed. The activity trail and the mining
+path both read files the user did not choose one by one.
+
+*Done when:* a redaction pass and configurable exclusions exist, with tests
+that a planted secret does not reach a record.
+
+## What is proposed and should not be built yet
+
+Not rejected -- the reasoning is good and the day may come. Deferred, with
+what would change it.
+
+| Capability | Why not now | What would reverse it |
+|---|---|---|
+| Typed knowledge graph, SQLite index, FTS5 | The index already answers the questions actually being asked, and every typed node and edge is one more thing that means nothing in plain markdown to someone arriving cold | A retrieval failure that the current index demonstrably cannot fix |
+| Decision tree mapping | The record template already carries alternatives, criteria, evidence, the trade-off and the re-evaluation trigger as prose. The gap is structure, and structure is only worth its cost once something traverses it | A second consumer that needs to traverse rather than read |
+| Duo / team collaboration | Zero evidence: one person, one machine, no shared repository, no merge conflict in 149 records | One other person using it on one shared repository |
+| SSO, RBAC, approvals, central service | Several layers past the first absent user | A team asking for it |
+| Impact propagation | Depends on the graph above | As above |
+
+**The tension neither document names.** "Enterprise-grade" and "readable with
+nothing installed" pull against each other. ADR-0002 made the ledger plain
+visible markdown so that a person or an agent with nothing installed can read
+the whole thing; that guarantee is the product, not a presentation choice.
+Typed edges, approval states, policy rules and a SQLite index each add
+something that is inert in a plain file, and the honest cost of the blueprint's
+middle phases is paid in cold-start legibility. That trade-off deserves its own
+record before any of it is built, whichever way it is settled.
+
+**On positioning.** The blueprint's "vendor-independent, token-efficient
+decision intelligence and governance layer" is a fair description of the
+destination. It is not a description of what exists, and adopting the language
+before the capability is how a working tool acquires a roadmap it cannot pay
+for.

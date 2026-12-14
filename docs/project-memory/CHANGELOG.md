@@ -156,3 +156,5 @@ carries the reasoning.
 
 - 2026-12-15 **ADR-0069** Fail closed where the ledger leaves the project, and three more - `docs/project-memory/decisions/ADR-0069-fail-closed-where-the-ledger-leaves-the-project-.md`
 - 2026-12-15 **ADR-0070** A briefing that only grows is not a compaction - `docs/project-memory/decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md`
+- 2026-12-15 Both 2026-12-12 defect notes are fully discharged, verified item by item rather than by trusting the records: the eight changes of the install note (ADR-0057 to ADR-0063, ADR-0060) and the six of the adoption note (ADR-0061, and the adopt skill's own steps). The manifest declares exactly the one host the update check calls
+- 2026-12-15 `docs/ROADMAP.md` — the v0.2.0 reviews analysed and phased, with field measurements from six projects on this machine (149 records, one user), the context cost in bytes per session, and the one finding neither review named: a tracked settings file enables a clone, the hook then injects repository text into the agent's context, and nothing marks it as data. Proposed only; no record commits the project to it

@@ -203,7 +203,14 @@ the user's own words.
 - `.claude/settings.json` **is committed** (since `bb246f4`) and public, so
   the question is no longer hypothetical: anyone cloning this repository gets
   the plugin enabled for it without asking. Either that is intended for a
-  repository that *is* the plugin, or the file comes out. Not yet decided.
+  repository that *is* the plugin, or the file comes out. Not yet decided --
+  and it is one link of a chain, not a question on its own. Wherever the plugin
+  is enabled, the hook injects this ledger's text into the agent's context
+  every session and nothing marks that text as data rather than instructions,
+  so anyone who can land a markdown file in `docs/project-memory/` can speak
+  to every future session. Whether a *clone* is enabled without the user being
+  asked is unverified and is the test that sets the severity. The threat model
+  above is that question, and `docs/ROADMAP.md` proposes answering it first.
 - Four live sessions, four sets of defects, and the rate is not dropping. The
   fourth came from two correct fixes interacting. How many clean runs are
   enough before submitting to the directory?
