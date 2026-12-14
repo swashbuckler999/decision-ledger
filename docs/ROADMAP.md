@@ -155,6 +155,33 @@ defend.
 *Done when:* the mode matrix is run once and the prompt counts are recorded,
 whatever they show.
 
+**The protocol, so it takes minutes.** Everything below is observation; none
+of it changes a file. Run each row in a scratch project with the plugin
+installed at project scope, and write what you see into a record -- including
+a row that shows nothing, which is itself the result.
+
+| # | Do this | Watch for |
+| --- | --- | --- |
+| 1 | Start a session in a project that has a ledger | The briefing arrives, opening with the provenance line (ADR-0072) |
+| 2 | Start a session in a project with **no** ledger | The Stop gate still speaks (ADR-0062), and nothing is created unasked |
+| 3 | Switch to Plan Mode, then edit nothing and end the turn | Whether the Stop gate fires at all, and whether it nags about unrecorded work that Plan Mode forbade making |
+| 4 | In Plan Mode, accept a plan, then let the work run | Whether the briefing or the gate behaves differently either side of the acceptance |
+| 5 | In default mode, make one edit and end the turn | How many permission prompts the five hooks cause -- expected zero, since a hook command is not a tool call |
+| 6 | Repeat 5 with `acceptEdits` | Same count, or a different one |
+| 7 | Run `/compact` in a session with a ledger | The PreCompact instructions arrive (ADR-0057's consent rule applies) |
+| 8 | End a session with uncommitted edits and no record | The unrecorded-work warning, once, not once per turn |
+
+Row 3 is the one that matters. Plan Mode forbids edits, so a gate that nags
+about unrecorded work in Plan Mode is nagging about work the mode made
+impossible -- the REJ-0004 failure in a mode nobody tested. Rows 5 and 6
+settle the prompt-count question both reviews defended: the hooks are
+`command` hooks run by Claude Code itself, not tool calls, so the expected
+answer is zero prompts, and the point of counting is to find out whether the
+expectation is true.
+
+The five hooks are SessionStart (`startup|clear|compact|fork`), PreCompact,
+PostToolUse (`Edit|Write|NotebookEdit`, async), Stop and UserPromptSubmit.
+
 ### 5. Secret redaction before storage -- done 2026-12-15 (ADR-0073)
 
 Listed P1 in the review and unaddressed. The activity trail and the mining

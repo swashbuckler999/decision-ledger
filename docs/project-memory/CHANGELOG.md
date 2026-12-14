@@ -162,3 +162,4 @@ carries the reasoning.
 - 2026-12-15 **ADR-0072** The ledger informs the agent, it does not authorise it - `docs/project-memory/decisions/ADR-0072-the-ledger-informs-the-agent-it-does-not-authori.md`
 - 2026-12-15 **ADR-0073** Redact where the plugin reads, check where it cannot - `docs/project-memory/decisions/ADR-0073-redact-where-the-plugin-reads-check-where-it-can.md`
 - 2026-12-15 **ADR-0074** Lock the id allocation, and stop mistaking contention for a read-only disk - `docs/project-memory/decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md`
+- 2026-12-15 `docs/ROADMAP.md` — an eight-row protocol for item 4, the Plan Mode and prompt-count validation, so the one item that needs a live session takes minutes rather than an hour. Row 3 is the one that matters: a gate that nags about unrecorded work in Plan Mode is nagging about work the mode made impossible
