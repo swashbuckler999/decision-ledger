@@ -30,7 +30,7 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 622 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 642 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -174,6 +174,11 @@ the user's own words.
    behind it — claude.ai/settings/plugins/submit
 
 ## Open questions
+
+- The Stop hook now carries five warnings. Whether that is past the point
+  where people wave them through is overdue rather than merely open -- a
+  guard that cries wolf is the failure REJ-0004 exists to avoid, and the
+  orphan guard already came close during ADR-0069.
 
 - Whether a project should be able to declare **who** may write to its ledger,
   and whether an unreviewed record should be marked in the briefing rather

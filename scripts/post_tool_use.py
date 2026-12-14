@@ -53,6 +53,13 @@ def body():
     if L.is_ledger_path(target, payload):
         return  # do not log edits to the ledger itself
 
+    # A project can name files whose very path it does not want written down
+    # -- `never_read` in .ledger.json. The trail stores no file contents, so
+    # this is about the path itself: "secrets/prod-aws.key" names the thing it
+    # holds. ADR-0073.
+    if L.is_excluded(target, payload):
+        return
+
     folder = L.activity_dir(payload)
     L.append_line(folder / f"{L.today()}.md", f"- {L.now_iso()} {tool} `{target}`")
 

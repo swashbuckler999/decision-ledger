@@ -147,13 +147,17 @@ defend.
 *Done when:* the mode matrix is run once and the prompt counts are recorded,
 whatever they show.
 
-### 5. Secret redaction before storage
+### 5. Secret redaction before storage -- done 2026-12-15 (ADR-0073)
 
 Listed P1 in the review and unaddressed. The activity trail and the mining
 path both read files the user did not choose one by one.
 
 *Done when:* a redaction pass and configurable exclusions exist, with tests
-that a planted secret does not reach a record.
+that a planted secret does not reach a record. **Met, with one correction to
+the premise.** No hook sees a record's body -- `new_record.py` scaffolds a
+title and the agent writes the body itself -- so redaction runs where the
+plugin reads (mined commits, scanned documents) and a Stop-gate check covers
+the path that cannot be filtered. `never_read` takes globs.
 
 ### 6. Decide what the arriving agent is owed
 

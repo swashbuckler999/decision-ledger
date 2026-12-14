@@ -90,11 +90,19 @@ def role_of(path):
 
 
 def read_prefix(path):
+    """The head of a candidate document, with secret-shaped text masked.
+
+    Adoption reads documents the user did not hand over one by one, so what
+    it reads can contain anything. Masking here means an excerpt quoted into
+    a proposal, and from there into a record, carries no credential.
+    ADR-0073.
+    """
     try:
         with path.open("r", encoding="utf-8", errors="replace") as fh:
-            return fh.read(MAX_READ)
+            text = fh.read(MAX_READ)
     except Exception:
         return ""
+    return L.redact(text)[0]
 
 
 VERSION_RE = re.compile(r"^#{2,4}\s+v?\d+(\.\d+)*\b", re.I)

@@ -301,6 +301,58 @@ def briefing_growth_warning(cwd, payload):
         rel=L.rel_path("briefing", payload), runs=runs)
 
 
+SECRET_MESSAGE = """\
+Secret-shaped text is in the ledger:
+
+{rows}
+
+A record is append-only, so this does not go away by editing the file: once
+it is committed it is in history until the history is rewritten. Deal with it
+now, while it is still only in the working tree -- take the value out of the
+record, and rotate the credential, because it has been on disk.
+
+To keep a file like this out of what the hooks read, add it to `never_read`
+in `.ledger.json`."""
+
+
+def secret_warning(cwd, files, payload):
+    """Secret-shaped text written into a ledger file this session.
+
+    The redactor cannot reach this. `new_record.py` scaffolds a title and the
+    agent writes the body itself, so no hook sees a record's text on the way
+    in -- only afterwards, on disk. This is that check, and the Stop hook is
+    the last point before a commit. ADR-0073.
+
+    Scoped to the files this session touched: scanning the whole ledger every
+    turn would cost more each turn as the ledger grows, which is the shape of
+    problem ADR-0071 was about.
+    """
+    if not files:
+        return None
+    root = L.project_dir(payload)
+    hits = []
+    for rel in files:
+        if not L.is_ledger_path(rel, payload):
+            continue
+        path = root / rel
+        try:
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
+        except Exception:
+            continue
+        kinds = L.secret_kinds(text)
+        if kinds:
+            hits.append((str(rel), kinds))
+    if not hits:
+        return None
+    if already_reported(cwd, "last-secrets", digest_of(
+            [f"{r}:{','.join(k)}" for r, k in sorted(hits)]), payload):
+        return None
+    rows = "\n".join(f"  {rel} -- {', '.join(kinds)}" for rel, kinds in sorted(hits))
+    return SECRET_MESSAGE.format(rows=rows)
+
+
 def changed_files(cwd, payload=None):
     """What this session changed -- not everything the tree happens to be
     carrying.
@@ -652,6 +704,7 @@ def body():
                             briefing_growth_warning(cwd, payload),
                             context_budget_warning(cwd, payload),
                             reversal_warning(cwd, payload),
+                            secret_warning(cwd, files, payload),
                             frozen_warning(cwd, files, payload),
                             unrecorded_warning(cwd, files, payload),
                             store_summary_warning(cwd, files, payload)) if w]

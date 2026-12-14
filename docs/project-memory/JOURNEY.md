@@ -1477,3 +1477,37 @@ line that works separates guidance from authority: **the ledger informs, it
 does not authorise.** 84 tokens, 1.7% of the injection -- a figure only
 available because the token work went first, which is the one place the
 user's ordering paid off twice.
+
+## 2026-12-15 -- secrets, and a premise that was wrong
+
+The user set the method: "Please finish one-by-one which you are able to
+finish without stopping for confirmation from me." So the remaining roadmap
+items get taken in the order they can actually be *closed*, not the order
+they were written -- secret redaction before the concurrency flake, because
+one has a definite exit condition and the other is a hunt.
+
+The roadmap's own framing of this item turned out to be wrong, and finding
+out took reading the write path rather than trusting the plan. "Redaction
+before storage" assumes a point where the plugin sees a record on its way in.
+There is none: `new_record.py` writes frontmatter and a title, and the agent
+writes the body straight to the file. Had the item been built to its stated
+wording it would have been a filter on a path nothing flows through -- a
+feature that passes its test and protects nothing.
+
+So the answer split in two. Redact where the plugin genuinely does the
+reading (mined commit bodies, scanned document excerpts), and *check* the
+path that cannot be filtered, at the Stop hook, before a commit. The check
+says the record is append-only and the credential needs rotating anyway,
+because by then it has been on disk.
+
+Filtering was kept deliberately narrow. Ten patterns, each either naming its
+issuer or requiring a credential word beside a long opaque value. A bare long
+hex string was left out: in this repository it is a commit sha far more often
+than a secret, and a redactor that mangles prose is a redactor someone
+switches off -- REJ-0004's failure wearing different clothes. The false
+positives are asserted in the test, not assumed.
+
+One detail worth keeping. Every secret in the test is concatenated at
+runtime. A literal would have been a credential-shaped string committed to a
+public repository -- tripping push protection, and making this repository's
+history an instance of exactly what the feature exists to prevent.

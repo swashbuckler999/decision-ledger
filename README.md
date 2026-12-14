@@ -11,7 +11,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude_Code-2.1+-d97757?style=for-the-badge&labelColor=1c1917)](https://claude.com/claude-code)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&labelColor=1c1917&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-16a34a?style=for-the-badge&labelColor=1c1917)](#requirements)
-[![Checks](https://img.shields.io/badge/checks-622_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
+[![Checks](https://img.shields.io/badge/checks-642_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
 [![Corpus](https://img.shields.io/badge/designed_against-82_real_projects-6e5494?style=for-the-badge&labelColor=1c1917)](docs/corpus-survey.md)
 [![License](https://img.shields.io/badge/license-MIT-57534e?style=for-the-badge&labelColor=1c1917)](LICENSE)
 
@@ -313,6 +313,37 @@ rather than guessing from line counts. Set `"context_max_tokens"` in
 estimates, accurate enough to decide what to compact and not accurate enough
 to bill anyone: the plugin ships no dependencies, so it does no real
 tokenization.
+
+### Secrets
+
+Two of the plugin's paths read files you did not hand over one by one: mining
+git history for the reasoning behind what already exists, and scanning a
+project's existing notes when adopting it. Both mask secret-shaped text
+before it reaches you — keys from the named issuers, private key blocks, JSON
+web tokens, passwords inside connection strings, and any long opaque value
+assigned to something called a key, token, secret or password. The mask says
+what it hid, and the mining output says when it hid something: nothing is
+removed silently.
+
+One thing this cannot do, and it is worth knowing. A record's body is written
+straight to the file, so no hook ever sees that text on the way in — only
+afterwards, on disk. If a secret is written into a record, the Stop hook
+reports it with the file and the kind, before a commit, and says to rotate
+the credential, because it has been on disk regardless. **A record is
+append-only**: once committed, it is in history until the history is
+rewritten.
+
+To keep a file out of what the hooks read or write down at all, name it in
+`never_read` in `.ledger.json`:
+
+```json
+{ "never_read": ["secrets/*", ".env.*", "*.pem"] }
+```
+
+A glob matches the path or the bare filename, and a plain directory name
+excludes everything under it. Naming your own secret files is more reliable
+than any pattern match, which is why this exists alongside the redactor
+rather than instead of it.
 
 ### What goes into the session, and what it is allowed to do
 
@@ -628,7 +659,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**622 checks**, dependency-free. Each one drives a hook with the JSON payload
+**642 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -687,7 +718,7 @@ built and thrown away.
 
 > **v0.2.0 — early, and specific about why.**
 >
-> **Covered:** 622 unit checks and a 25-check session replay. Read-only passes
+> **Covered:** 642 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —

@@ -4100,6 +4100,85 @@ def test_injected_ledger_content_says_where_it_came_from():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_a_planted_secret_does_not_reach_a_record():
+    """The review listed secret redaction P1 and nothing addressed it.
+
+    Every secret-shaped string in this test is assembled at runtime from
+    pieces. A literal would be a credential-shaped string committed to a
+    public repository -- it would trip push protection, and it would make the
+    repository's own history the thing the feature exists to prevent.
+    ADR-0073.
+    """
+    print("\nA planted secret does not reach a record")
+    import importlib
+    sys.path.insert(0, str(SCRIPTS))
+    L = importlib.import_module("_ledger")
+
+    aws = "AKIA" + "IOSFODNN7EXAMPLE"
+    ghp = "ghp_" + "A" * 36
+    url = "postgres://svc:" + "hunter2pass" + "@db.internal/app"
+
+    # 1. Every pattern is both detected and masked.
+    for label, sample in (("aws", aws), ("github", ghp), ("url", url)):
+        kinds = L.secret_kinds(sample)
+        masked, found = L.redact(sample)
+        check(f"a {label} secret is detected", bool(kinds), repr(sample[:12]))
+        check(f"a {label} secret is masked", sample not in masked, masked)
+        check(f"and the mask says what it was", "[redacted:" in masked, masked)
+
+    # 2. Ordinary ledger prose is untouched. A redactor that mangles prose
+    #    gets switched off, which would leave nothing redacting anything.
+    for line in ("Commit 4f2f8c9 measured the context in tokens, not lines.",
+                 "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd",
+                 "Set context_max_tokens in .ledger.json for a ceiling."):
+        check("ordinary ledger prose is left alone", not L.secret_kinds(line), line)
+
+    d = make_repo()
+    try:
+        # 3. Mined history: a commit body carrying a key comes back masked.
+        subprocess.run(
+            ["git", "-c", "commit.gpgsign=false", "commit", "--allow-empty",
+             "-qm", "Switch to the new provider instead of the old one\n\n"
+             "api_key: " + "e" * 32],
+            cwd=d, check=True, capture_output=True)
+        out = subprocess.run(
+            [sys.executable, str(SCRIPTS / "mine_history.py"), str(d), "--summary"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        body = (out.stdout or "") + (out.stderr or "")
+        check("a mined commit body does not carry the key through",
+              "e" * 32 not in body, body[-300:])
+        check("and the mining says it masked something",
+              "masked" in body.lower() or "redacted" in body.lower(), body[-300:])
+
+        # 4. The Stop gate catches what redaction cannot reach: a secret
+        #    typed straight into a record, which no hook sees on the way in.
+        rec = d / "docs" / "project-memory" / "decisions" / "ADR-0002-leak.md"
+        rec.write_text(
+            "---\nid: ADR-0002\ntype: decision\ntitle: Use the new provider\n"
+            "status: accepted\n---\n\n# ADR-0002\n\nThe key is " + ghp + "\n",
+            encoding="utf-8")
+        out, _err, _rc = run_hook("stop_gate.py", {"cwd": str(d)})
+        text = as_json(out).get("systemMessage", "") or context_of(out) or ""
+        check("the Stop gate reports a secret written into a record",
+              "Secret-shaped text is in the ledger" in text, text[:300])
+        check("it names the file and the kind",
+              "ADR-0002-leak.md" in text and "github token" in text, text[:300])
+        check("it says the record is append-only",
+              "append-only" in text, text[:300])
+        check("and the warning does not repeat the secret itself",
+              ghp not in text, "the warning quoted the value back")
+
+        # 5. never_read keeps a named path out of the activity trail.
+        (d / ".ledger.json").write_text('{"never_read": ["secrets/*"]}',
+                                        encoding="utf-8")
+        check("a never_read path is excluded",
+              L.is_excluded("secrets/prod-aws.key", {"cwd": str(d)}), "")
+        check("an ordinary path is not",
+              not L.is_excluded("scripts/stop_gate.py", {"cwd": str(d)}), "")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -4145,6 +4224,7 @@ def main():
               test_a_briefing_that_only_grows_is_reported,
               test_context_is_measured_in_the_unit_it_is_charged_in,
               test_injected_ledger_content_says_where_it_came_from,
+              test_a_planted_secret_does_not_reach_a_record,
               test_messages_name_the_projects_own_files,
               test_installed_project_is_not_told_to_backfill,
               test_history_with_no_recoverable_reasoning,

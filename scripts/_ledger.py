@@ -11,6 +11,7 @@ ever moved, reformatted or overwritten -- see ADR-0008 and ADR-0009.
 """
 
 import contextlib
+import fnmatch
 import json
 import os
 import re
@@ -197,6 +198,96 @@ def state_max_lines(payload=None):
     if isinstance(value, int) and value > 0:
         return value
     return None
+
+
+# Secret-shaped text, and what to call it when it is found.
+#
+# The list is deliberately short. A redactor that mangles ordinary prose gets
+# switched off, and a ledger is mostly prose: every pattern here either names
+# its own issuer or requires a credential-ish word next to a long opaque
+# value. A long hex string on its own is a commit sha far more often than it
+# is a secret, so it is not here.
+SECRET_PATTERNS = (
+    ("private key block", re.compile(
+        r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----")),
+    ("aws access key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("github token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b")),
+    ("slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b")),
+    ("anthropic key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}\b")),
+    ("openai key", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9]{32,}\b")),
+    ("google api key", re.compile(r"\bAIza[A-Za-z0-9_-]{35}\b")),
+    ("json web token", re.compile(
+        r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
+    ("password in a url", re.compile(
+        r"\b[a-z][a-z0-9+.-]*://[^\s:@/]+:[^\s:@/]{3,}@")),
+    ("assigned credential", re.compile(
+        r"(?i)\b(?:api[_-]?key|secret[_-]?(?:key|token)?|access[_-]?token|"
+        r"auth[_-]?token|password|passwd|credential)s?\b\s*[:=]\s*"
+        r"[\"\']?[A-Za-z0-9_\-/+.=]{16,}")),
+)
+
+
+def redact(text):
+    """`text` with anything secret-shaped masked, and a list of what was found.
+
+    Returns `(text, kinds)`. `kinds` is the sorted names of the patterns that
+    matched, so a caller can say what it hid rather than only that it hid
+    something.
+
+    This runs where the plugin itself produces text out of files or history
+    the user did not hand over one by one -- mined commit bodies, scanned
+    document excerpts. It cannot run on a record's body: `new_record.py`
+    scaffolds a title and the agent writes the body itself, so the plugin
+    never sees that text. `secrets_in_ledger` is the backstop for what this
+    cannot reach. ADR-0073.
+    """
+    if not text:
+        return text, []
+    found = []
+    for name, pattern in SECRET_PATTERNS:
+        if pattern.search(text):
+            found.append(name)
+            text = pattern.sub(f"[redacted: {name}]", text)
+    return text, sorted(set(found))
+
+
+def secret_kinds(text):
+    """What secret-shaped things `text` holds, without changing it."""
+    if not text:
+        return []
+    return sorted({name for name, pattern in SECRET_PATTERNS
+                   if pattern.search(text)})
+
+
+def excluded_globs(payload=None):
+    """Paths this project says never to read or record, from .ledger.json.
+
+    The redactor is a net with holes -- a project knows its own secret files
+    by name, and naming them is more reliable than matching their contents.
+    Unusable values read as absent, like the rest of the config.
+    """
+    value = config(payload).get("never_read")
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    return [v for v in value if isinstance(v, str) and v.strip()]
+
+
+def is_excluded(rel_path, payload=None):
+    """Whether `rel_path` matches one of this project's never_read globs."""
+    if not rel_path:
+        return False
+    posix = str(rel_path).replace("\\", "/")
+    name = posix.rsplit("/", 1)[-1]
+    for pattern in excluded_globs(payload):
+        pat = pattern.replace("\\", "/")
+        if fnmatch.fnmatch(posix, pat) or fnmatch.fnmatch(name, pat):
+            return True
+        # A bare directory name excludes everything under it.
+        if pat.rstrip("/") and posix.startswith(pat.rstrip("/") + "/"):
+            return True
+    return False
 
 
 def estimate_tokens(text):

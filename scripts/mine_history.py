@@ -89,8 +89,15 @@ def commits(root):
         sha, date, subject, body = parts[0].strip(), parts[1], parts[2], parts[3]
         if not sha:
             continue
+        # Redacted here, at the source, rather than at each place that
+        # prints: a commit body is text the user never handed over one by
+        # one, and people do paste keys into commit messages. Everything
+        # downstream -- the summary, the JSON, whatever a skill writes into a
+        # record from it -- sees the masked form only. ADR-0073.
+        subject, s_kinds = L.redact(subject)
+        body, b_kinds = L.redact(body.strip())
         out.append({"sha": sha[:10], "date": date, "subject": subject,
-                    "body": body.strip()})
+                    "body": body, "redacted": sorted(set(s_kinds + b_kinds))})
     return out
 
 
@@ -274,6 +281,12 @@ def summary(info):
         lines.append(f"{matched - shown} weaker candidate(s) are not shown. They "
                      "remain in git history, which is not lost. Backfilling "
                      "every commit would produce a ledger nobody reads.")
+        lines.append("")
+    masked = sorted({k for c in info["candidates"] for k in c.get("redacted", [])})
+    if masked:
+        lines.append("Secret-shaped text was masked in the history above: "
+                     + ", ".join(masked) + ". The commits still hold the "
+                     "original -- this only keeps it out of a record.")
         lines.append("")
     lines.append("Nothing was written. Every candidate needs the reasoning "
                  "confirmed before it becomes a record.")
