@@ -1,6 +1,6 @@
 # Project state
 
-**Updated:** 2026-12-12
+**Updated:** 2026-12-15
 
 Read this first. It is a compaction of what is true now, not a history and not
 a log: it is rewritten rather than appended to, and every claim in it either
@@ -121,6 +121,18 @@ Working skeleton, not yet exercised in anger.
   no-network promise deliberately (ADR-0060, superseding ADR-0055)
 - Installed and enabled at project scope in this repository, with the enable
   verified in `.claude/settings.json` and the user setting left `false`
+- **The ledger can be made to write outside the project.** `path_for()`
+  containment-checks a configured override and then returns the *default*
+  path unchecked, so a symlink at `docs/project-memory` redirects the
+  briefing, the activity trail, the index and every record. Reproduced on
+  Windows with a directory junction, no admin rights needed. Open, and the
+  highest-priority defect here (ADR-0068)
+- Four external reviews of the published repository, triaged against the
+  source (ADR-0068). Also open: compaction instructions reach projects that
+  never opted in; a scaffolded record is presented as an accepted decision;
+  and a record title is dropped unescaped into YAML frontmatter, which is
+  inert today only because the scaffold overwrites every key it emits. The
+  threat model is the unanswered upstream question
 - Published — **yes**, https://github.com/swashbuckler999/decision-ledger (public)
 
 ## How it works, in one paragraph
@@ -175,15 +187,21 @@ the user's own words.
 - 0.2.0 is the first release whose main fix cannot be verified by its own
   tests: whether the handover is actually offered, and accepted, in a real
   project is only observable in a real install.
-- Should `.claude/settings.json` be committed? It would enable the plugin for
-  anyone who clones a public repo without their asking. Currently untracked
-  and not gitignored.
+- `.claude/settings.json` **is committed** (since `bb246f4`) and public, so
+  the question is no longer hypothetical: anyone cloning this repository gets
+  the plugin enabled for it without asking. Either that is intended for a
+  repository that *is* the plugin, or the file comes out. Not yet decided.
 - Four live sessions, four sets of defects, and the rate is not dropping. The
   fourth came from two correct fixes interacting. How many clean runs are
   enough before submitting to the directory?
 - The concurrency test's one-in-seven failure is undiagnosed and did not
   reproduce in seventeen full-suite runs on 2026-12-12; the obvious candidate
-  was tested and ruled out. See ADR-0044 Diversions.
+  was tested and ruled out. See ADR-0044 Diversions. **It now has a first
+  suspect**: record-id allocation, whose create-write-changelog sequence is
+  not atomic and whose retry loop is bounded at eight (ADR-0068). Untested
+  against the flake so far, and an external run of five writers ten times
+  over did not reproduce it either -- which clears nothing, being the same
+  shape as the test that flakes here.
 - Settled, kept as a trap for the unwary: `claude plugin validate --strict`
   is **expected to fail here**, because this repository is a project and a
   plugin sharing one root. `python tests/check_manifest_warnings.py` is the

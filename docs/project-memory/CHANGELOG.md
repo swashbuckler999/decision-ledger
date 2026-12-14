@@ -148,3 +148,9 @@ carries the reasoning.
 - 2026-12-13 ADR-0064 superseded by ADR-0066 after one day; ADR-0005's cap amended away, its hand-maintained decision intact
 - 2026-12-13 Fixed: the README's checks badge said 340 while the prose said 582. The guard written to stop exactly this drift (ADR-0054) matched only the prose forms, so the most-read statement of the number was the one nothing checked; it now matches the badge too
 - 2026-12-13 README: the reversal path, the subject index and the back-references were shipped in 0.2.0 but described nowhere in it. Current status now covers the reversal defect alongside the other two
+- 2026-12-15 **ADR-0068** What the external review got right, and the one it got wrong - `docs/project-memory/decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md`
+- 2026-12-15 Recorded: the external review triaged against the source - three defects confirmed and open, one P0 rejected as not matching the code, and id allocation named as the first suspect for the one-in-seven concurrency flake (ADR-0068)
+- 2026-12-15 Briefing: corrected a stale claim that `.claude/settings.json` was untracked - it has been committed since `bb246f4`, so a clone of this public repo enables the plugin without asking
+- 2026-12-15 Confirmed by reproduction: the default ledger path is not containment-checked, so a symlink at `docs/project-memory` sends every write outside the project. ADR-0068 had rejected this finding; its own re-evaluation trigger fired the same day (ADR-0068 Diversions)
+- 2026-12-15 Verified and bounded: a record title with newlines injects YAML frontmatter keys. Inert today only because the scaffold emits every key after the title and the parser takes last-wins - an invariant nothing records or checks (ADR-0068 Diversions)
+
