@@ -533,8 +533,23 @@ def body():
             "",
         ]
 
-    adr = [p for p in L.records("adr", payload)
-           if L.frontmatter(p).get("status", "accepted") != "superseded"]
+    # Explicitly accepted, not "anything that is not superseded". The old
+    # default was `.get("status", "accepted")`, and the ADR scaffold is
+    # created with `status: accepted` -- so a record that had only been
+    # scaffolded, or whose frontmatter would not parse, was presented to
+    # every session under the heading below. A scaffold is not an approval
+    # (ADR-0069).
+    #
+    # Nothing is dropped in silence: a record that is neither accepted nor
+    # superseded is counted and named, because the symmetrical failure --
+    # quietly omitting a real decision -- is the worse of the two.
+    adr, unclear = [], []
+    for p in L.records("adr", payload):
+        status = L.frontmatter(p).get("status", "").strip().lower()
+        if status == "accepted":
+            adr.append(p)
+        elif status not in ("superseded", "reversed"):
+            unclear.append((p, status))
     parts += ["## Accepted decisions in force", ""]
     if adr:
         # Newest first, so what is cut is the oldest rather than the current.
@@ -546,6 +561,15 @@ def body():
                          f"the full list is in {L.path_for('index', payload).name}.")
     else:
         parts.append("_None recorded yet._")
+    if unclear:
+        parts.append("")
+        parts.append(
+            f"**{len(unclear)} decision record(s) carry no usable status and "
+            f"are NOT listed above as in force.** A record is in force only "
+            f"when its frontmatter says `status: accepted`. Treat these as "
+            f"undecided until someone sets a status: "
+            + ", ".join(f"{L.frontmatter(q).get('id', q.stem)} "
+                        f"({s or 'missing'})" for q, s in sorted(unclear)[:10]))
     parts.append("")
 
     openish = [p for p in L.records("cr", payload)

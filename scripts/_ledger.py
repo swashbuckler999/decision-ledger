@@ -280,6 +280,28 @@ def _choice(payload, key, default):
     return value.lower() if isinstance(value, str) and value else default
 
 
+class LedgerPathError(Exception):
+    """A ledger path resolves outside the project it belongs to.
+
+    Raised rather than returned, because every caller of `path_for` goes on
+    to read or write the path it is given. A value that cannot be trusted has
+    to stop being a value.
+    """
+
+
+def _inside(candidate, root):
+    """True if `candidate` resolves within `root`, symlinks followed.
+
+    `resolve()` is the whole point: a lexical check passes a path that walks
+    nowhere suspicious and lands elsewhere anyway, because a component of it
+    is a link.
+    """
+    try:
+        return candidate.resolve().is_relative_to(root.resolve())
+    except Exception:
+        return False
+
+
 def path_for(key, payload=None):
     """Absolute path for a ledger key, honouring .ledger.json overrides.
 
@@ -288,18 +310,40 @@ def path_for(key, payload=None):
     root entirely while `../..` walks out of it -- either way the ledger
     would be writing outside the repository it was installed in. Nothing the
     scanner proposes is ever absolute, so rejecting those costs nothing.
+
+    **The default is checked too, and the default cannot fall back.** For a
+    year this function resolved the override and then returned
+    `root / DEFAULTS[key]` unexamined, on the reasoning that a fixed relative
+    path cannot escape by construction. It can: not by what the string says,
+    but by what the filesystem does with it. A symlink or a Windows junction
+    at `docs/project-memory` -- which needs no administrator rights to
+    create -- sends the briefing, the activity trail, the index and every
+    record outside the project, and every hook trusts this path. Found by an
+    external review that reproduced it; see ADR-0069.
+
+    There is nowhere safer to fall back TO, since the default is the fallback,
+    so this raises. `guard()` turns that into a message the user actually
+    sees, because a ledger that has quietly stopped writing where it claims to
+    is precisely the failure this project treats as its worst.
     """
     root = project_dir(payload)
     rel = _mapping(payload, "paths").get(key)
     if isinstance(rel, str) and rel:
         candidate = root / rel
-        try:
-            inside = candidate.resolve().is_relative_to(root.resolve())
-        except Exception:
-            inside = False
-        if inside:
+        if _inside(candidate, root):
             return candidate
-    return root / DEFAULTS[key]
+        # Kept as a fallback rather than an error: a typo in a hand-edited
+        # config should not kill the ledger. No longer kept silently.
+        print(f"decision-ledger: ignoring paths.{key} -- it resolves outside "
+              f"the project; using the default instead", file=sys.stderr)
+    default = root / DEFAULTS[key]
+    if not _inside(default, root):
+        raise LedgerPathError(
+            f"the default ledger path for {key!r} leaves the project: "
+            f"{default} resolves to {default.resolve()}. Something at that "
+            f"location is a symlink or junction pointing out of the "
+            f"repository. Nothing was read or written.")
+    return default
 
 
 def rel_path(key, payload=None):
@@ -1366,9 +1410,23 @@ def emit_context(event, text, extra=None):
 
 
 def guard(fn):
-    """Run a hook body so that no failure can ever break the session."""
+    """Run a hook body so that no failure can ever break the session.
+
+    One exception is not swallowed quietly. A `LedgerPathError` means the
+    ledger would have written outside the project, and a user whose records
+    are landing somewhere they did not choose has to be told -- staying
+    silent here would be the same class of defect as the one that raised it.
+    The session still continues: this reports, it does not block.
+    """
     try:
         fn()
+    except LedgerPathError as exc:
+        try:
+            print(json.dumps({"systemMessage": (
+                "decision-ledger stopped: " + str(exc))}))
+        except Exception:
+            pass
+        print(f"decision-ledger: {exc}", file=sys.stderr)
     except Exception:
         if os.environ.get("LEDGER_DEBUG"):
             import traceback

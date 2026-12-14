@@ -30,7 +30,7 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 582 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 602 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -121,18 +121,24 @@ Working skeleton, not yet exercised in anger.
   no-network promise deliberately (ADR-0060, superseding ADR-0055)
 - Installed and enabled at project scope in this repository, with the enable
   verified in `.claude/settings.json` and the user setting left `false`
-- **The ledger can be made to write outside the project.** `path_for()`
-  containment-checks a configured override and then returns the *default*
-  path unchecked, so a symlink at `docs/project-memory` redirects the
-  briefing, the activity trail, the index and every record. Reproduced on
-  Windows with a directory junction, no admin rights needed. Open, and the
-  highest-priority defect here (ADR-0068)
-- Four external reviews of the published repository, triaged against the
-  source (ADR-0068). Also open: compaction instructions reach projects that
-  never opted in; a scaffolded record is presented as an accepted decision;
-  and a record title is dropped unescaped into YAML frontmatter, which is
-  inert today only because the scaffold overwrites every key it emits. The
-  threat model is the unanswered upstream question
+- Four external reviews of the published repository, triaged claim by claim
+  against the source (ADR-0068) and then fixed (ADR-0069). The four were: the
+  ledger could be made to write outside the project through a link at the
+  default path; compaction instructions reached projects that never opted in;
+  a scaffolded record was presented as an accepted decision; and a record
+  title went unescaped into YAML frontmatter. Each now has a regression test
+  that fails without its fix. One finding of the review was rejected on a
+  reading of the source and that rejection was itself wrong within a day --
+  the path escape was real, and ADR-0068's Diversions record the correction
+  and the two measurement errors that produced it.
+  **What remains open from those reviews is the threat model**: nothing has
+  decided who may write to a ledger, and that answer governs how much of the
+  rest matters
+- The briefing is checked for being rewritten, not just for losing lines: a
+  briefing that gains lines and loses none for three sessions running is
+  reported to the agent as having stopped being a compaction (ADR-0070,
+  building the mechanism ADR-0066 deferred). Raised by the user, who observed
+  the file was being truncated and appended to rather than briefed
 - Published — **yes**, https://github.com/swashbuckler999/decision-ledger (public)
 
 ## How it works, in one paragraph
@@ -171,6 +177,13 @@ the user's own words.
 
 - Does the Stop reminder earn its place, or does it become wallpaper? There
   are now three warnings on that hook, so the noise question is sharper.
+- The orphan guard compares content words line by line, so a sentence that
+  survives into a record under different line wrapping is reported as lost.
+  Hit while compacting this briefing on 2026-12-15: four of the five reports
+  were wrap artefacts, each cleared by rewording or rewrapping the record that
+  already carried the substance. A guard that cries wolf teaches people to
+  wave it through, which is the opposite of what it is for. Not yet decided
+  whether to compare on a window of words rather than a line.
 - Are the mining weights in ADR-0016 too parochial? They are tuned on one
   developer's 82 projects, the same concern already noted against ADR-0011.
 - Is `python` on PATH a safe assumption for installers on Windows?

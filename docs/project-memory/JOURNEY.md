@@ -1421,3 +1421,26 @@ that ran every time, that reported success, and that was not looking at the
 case most likely to be wrong. The fix is one more alternation in a regex. It
 was verified by breaking the badge on purpose and confirming the suite failed
 on that named check, because a guard nobody has seen fail is only a claim.
+
+## 2026-12-15 -- four reviews triaged against the source, then fixed
+
+Four external reviews of the published repository were read claim by claim
+against the
+source (ADR-0068). Also open: compaction instructions reach projects that
+never opted in; a scaffolded record is presented as an accepted decision; a
+record title goes unescaped into YAML frontmatter; and the ledger can be made
+to write outside the project. All four are now closed by ADR-0069, each with
+a regression test.
+
+One of the four had been rejected in ADR-0068 on a reading of the source --
+the override path is containment-checked, so the finding looked answered. The
+default path was not, and a directory junction on Windows proved it the same
+day the rejection was written. Reading the source is not the same as running
+it. What produced the wrong rejection is recorded in that record's Diversions,
+along with two measurement errors made while checking it: `frontmatter()` was
+called with strings rather than Paths, it raised, its bare `except` returned
+`{}`, and from that it looked as though every record in the ledger was
+unparseable and an ordinary colon in a title broke the reader. Neither was
+true. A fail-closed parser would have made the mistake impossible to miss --
+which is the argument ADR-0069 makes about silent fallback, arriving from the
+other direction.

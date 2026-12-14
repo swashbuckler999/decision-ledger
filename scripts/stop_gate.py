@@ -179,6 +179,92 @@ def briefing_length_warning(cwd, payload):
         missing=total - cap)
 
 
+# Three sessions, not two: one session that only adds is ordinary -- a
+# decision was taken and the briefing gained a line for it. Two is a habit
+# forming. Three is the file having stopped being a compaction, which is the
+# only thing worth interrupting anyone about.
+GROWTH_SESSIONS = 3
+
+BRIEFING_GROWTH = "ledger-briefing-growth"
+
+GROWTH_MESSAGE = (
+    "**{rel} has only grown for {runs} sessions running.** Nothing has been "
+    "taken out of it in that time, which means it is being appended to and "
+    "cut rather than rewritten -- a log with a status header, not a briefing.\n\n"
+    "This is your work at wrap-up, not a decision to hand to the user. The "
+    "briefing carries what is true NOW plus pointers; anything in it that has "
+    "become history belongs in an append-only record. Move it there, confirm "
+    "it landed, then remove it from the briefing. The orphan guard will fail "
+    "the session if a line leaves that file without appearing somewhere else, "
+    "so the rewrite is checked rather than trusted."
+)
+
+
+def briefing_growth_warning(cwd, payload):
+    """A briefing that only ever gains lines has stopped being a compaction.
+
+    ADR-0066 removed the line cap, on the argument that a file *regenerated*
+    from what is currently true does not grow with the calendar -- so its size
+    tracks what is in flight rather than how long the project has run. That is
+    right, and it is only true if the rewriting actually happens. Nothing
+    checked that it did. The orphan guard watches lines LEAVING the briefing;
+    no check watched a briefing that never loses one, which is the shape this
+    repository's own file drifted into -- a bullet appended per defect found.
+
+    ADR-0066 named this detection and deferred it for want of field data, on
+    the grounds that it must not fire on a project legitimately expanding. The
+    user reported the behaviour on 2026-12-15; that is the data. See ADR-0070.
+
+    Compared against the session-start snapshot (ADR-0050) rather than git, so
+    it works in a project with no history. Counted once per session, by
+    session id rather than by turn, and reset the moment a session removes
+    anything -- a project that compacts is never accumulating a streak.
+    """
+    sd = L.state_dir(cwd, payload)
+    state = L.path_for("briefing", payload)
+    old = L.read_briefing_snapshot(cwd, payload)
+    session = str(payload.get("session_id") or "")
+    if sd is None or old is None or not state.is_file() or not session:
+        return None  # nothing to compare, or no way to tell sessions apart
+
+    def meaningful(text):
+        return {ln.strip() for ln in text.splitlines() if ln.strip()}
+
+    before = meaningful(old)
+    after = meaningful(state.read_text(encoding="utf-8-sig", errors="replace"))
+    added, removed = after - before, before - after
+
+    counter = sd / BRIEFING_GROWTH
+    try:
+        data = json.loads(counter.read_text(encoding="utf-8"))
+    except Exception:
+        data = {}
+    runs = int(data.get("runs") or 0)
+
+    if removed:
+        # Something was taken out: this session compacted. Streak over.
+        try:
+            counter.write_text(json.dumps({"runs": 0, "session": session}),
+                               encoding="utf-8")
+        except OSError:
+            pass
+        return None
+    if not added:
+        return None  # untouched; neither growth nor compaction
+
+    if data.get("session") != session:
+        runs += 1
+        try:
+            counter.write_text(json.dumps({"runs": runs, "session": session}),
+                               encoding="utf-8")
+        except OSError:
+            pass
+    if runs < GROWTH_SESSIONS:
+        return None
+    return GROWTH_MESSAGE.format(
+        rel=L.rel_path("briefing", payload), runs=runs)
+
+
 def changed_files(cwd, payload=None):
     """What this session changed -- not everything the tree happens to be
     carrying.
@@ -527,6 +613,7 @@ def body():
     warnings = [w for w in (orphan_warning(cwd, payload),
                             missing_briefing_warning(cwd, payload),
                             briefing_length_warning(cwd, payload),
+                            briefing_growth_warning(cwd, payload),
                             reversal_warning(cwd, payload),
                             frozen_warning(cwd, files, payload),
                             unrecorded_warning(cwd, files, payload),

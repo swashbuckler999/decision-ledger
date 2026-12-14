@@ -3790,6 +3790,200 @@ def test_the_readme_states_the_real_check_count():
           f"README says {stated or 'nothing'}, the suite runs {total}")
 
 
+def _link_directory(link, target):
+    """Make `link` point at `target`, by whatever means this machine allows.
+
+    A POSIX symlink where that works; a Windows junction otherwise, which
+    needs no administrator rights and is exactly how an ordinary user would
+    end up with one. Returns False if neither is available, and the caller
+    reports that rather than passing quietly -- an escape test that silently
+    does not run is worse than no test.
+    """
+    try:
+        os.symlink(str(target), str(link), target_is_directory=True)
+        return True
+    except (OSError, NotImplementedError, AttributeError):
+        pass
+    if os.name != "nt":
+        return False
+    try:
+        return subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                              capture_output=True, timeout=30).returncode == 0
+    except Exception:
+        return False
+
+
+def test_the_default_ledger_path_cannot_leave_the_project():
+    """A link at the default location redirected every write out of the repo.
+
+    `path_for` resolved a configured override and then returned
+    `root / DEFAULTS[key]` unexamined, reasoning that a fixed relative path
+    cannot escape by construction. It can -- not by what the string says but
+    by what the filesystem does with it. Reproduced by an external review and
+    again here. See ADR-0069.
+    """
+    print("\nThe default ledger path is checked too")
+    d = make_repo(with_ledger=False)
+    outside = Path(tempfile.mkdtemp(prefix="ledger-outside-"))
+    try:
+        sys.path.insert(0, str(SCRIPTS))
+        import _ledger as L
+        (d / "docs").mkdir(parents=True, exist_ok=True)
+        if not _link_directory(d / "docs" / "project-memory", outside):
+            check("a link could be created to test the escape with", False,
+                  "neither symlink nor junction available on this machine")
+            return
+        payload = {"cwd": str(d)}
+        try:
+            got = L.path_for("briefing", payload)
+            check("path_for refuses a default that leaves the project",
+                  False, f"returned {got}")
+        except L.LedgerPathError as exc:
+            check("path_for refuses a default that leaves the project", True)
+            check("and says where it was going", "resolves to" in str(exc), str(exc))
+        check("nothing was written outside the project",
+              not list(outside.iterdir()), str(list(outside.iterdir())))
+        out, err, rc = run_hook("session_start.py", payload)
+        check("the session is not broken by it", rc == 0, str(rc))
+        check("and the user is told rather than left guessing",
+              "leaves the project" in (out + err), (out + err)[:200] or "(silence)")
+    finally:
+        sys.path[:] = [q for q in sys.path if q != str(SCRIPTS)]
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(outside, ignore_errors=True)
+
+
+def test_pre_compact_speaks_only_where_the_project_asked_for_it():
+    """Compaction instructions reached every project on the machine.
+
+    The hook printed its instructions before testing `ledger_exists`, so any
+    project being compacted was told to write records into
+    docs/project-memory/ -- a directory it had never asked for. The plugin is
+    opt-in everywhere else. See ADR-0069.
+    """
+    print("\nPreCompact respects the opt-in")
+    d = make_repo(with_ledger=False)
+    e = make_repo(with_ledger=True)
+    try:
+        out, _err, rc = run_hook("pre_compact.py", {"cwd": str(d)})
+        check("silent in a project that never opted in", out == "", out[:160])
+        check("and still exits cleanly", rc == 0, str(rc))
+
+        out2, _e2, _r2 = run_hook("pre_compact.py", {"cwd": str(e)})
+        check("speaks where a ledger exists", "project-memory" in out2,
+              out2[:160] or "(silence)")
+
+        (d / ".claude").mkdir(parents=True, exist_ok=True)
+        (d / ".claude" / "settings.json").write_text(
+            json.dumps({"enabledPlugins": {"decision-ledger@sayan-skills": True}}),
+            encoding="utf-8")
+        out3, _e3, _r3 = run_hook("pre_compact.py", {"cwd": str(d)})
+        check("and where the project enabled it but has no ledger yet",
+              "project-memory" in out3, out3[:160] or "(silence)")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(e, ignore_errors=True)
+
+
+def test_a_record_without_a_status_is_not_a_decision_in_force():
+    """`.get("status", "accepted")` made a scaffold an approval.
+
+    The ADR scaffold is written with `status: accepted`, and anything whose
+    frontmatter did not parse defaulted to the same. Both were presented to
+    every session under "Accepted decisions in force". A scaffold is not an
+    approval. See ADR-0069.
+    """
+    print("\nA record with no status is not in force")
+    d = make_repo()
+    try:
+        dec = d / "docs" / "project-memory" / "decisions"
+        (dec / "ADR-0001-settled-thing.md").write_text(
+            "---\nid: ADR-0001\ntype: decision\ntitle: Settled thing\n"
+            "status: accepted\n---\n\n# ADR-0001: Settled thing\n",
+            encoding="utf-8")
+        (dec / "ADR-0002-still-a-draft.md").write_text(
+            "---\nid: ADR-0002\ntype: decision\ntitle: Still a draft\n"
+            "---\n\n# ADR-0002: Still a draft\n", encoding="utf-8")
+        out, _err, _rc = run_hook("session_start.py", {"cwd": str(d)})
+        text = context_of(out) or ""
+        check("the accepted one is in force", "ADR-0001" in text, text[:200])
+        section = text.split("## Accepted decisions in force", 1)[-1]
+        section = section.split("##", 1)[0]
+        listed = [ln for ln in section.splitlines() if ln.startswith("- ")]
+        check("the statusless one is not listed as in force",
+              not any("ADR-0002" in ln for ln in listed), str(listed))
+        check("but it is named rather than dropped in silence",
+              "ADR-0002" in text and "no usable status" in text, text[-500:])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_a_record_title_is_a_single_line():
+    """A title went straight into YAML frontmatter, newlines and all.
+
+    `new_record.py adr "Real title\nstatus: superseded"` wrote both into the
+    frontmatter. Today the scaffold emits every key it uses after the title
+    and the reader takes the last value, so the injected one loses -- an
+    accident of ordering that nothing states and nothing checks. See ADR-0069.
+    """
+    print("\nA record title cannot inject frontmatter")
+    d = make_repo()
+    try:
+        env = dict(os.environ, LEDGER_PROJECT_DIR=str(d))
+        before = list((d / "docs" / "project-memory" / "decisions").glob("*.md"))
+        out = subprocess.run(
+            [sys.executable, str(SCRIPTS / "new_record.py"), "adr",
+             "Legitimate title\nstatus: superseded\ntags: [injected]"],
+            capture_output=True, text=True, env=env, timeout=60)
+        check("the record is refused", out.returncode == 1, str(out.returncode))
+        check("and the reason names the problem",
+              "single line" in out.stderr, out.stderr[:200])
+        after = list((d / "docs" / "project-memory" / "decisions").glob("*.md"))
+        check("nothing was written", before == after,
+              str([q.name for q in after]))
+        ok = subprocess.run(
+            [sys.executable, str(SCRIPTS / "new_record.py"), "adr",
+             "An ordinary title: with a colon"],
+            capture_output=True, text=True, env=env, timeout=60)
+        check("an ordinary title still works", ok.returncode == 0, ok.stderr[:200])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_a_briefing_that_only_grows_is_reported():
+    """ADR-0066 removed the cap because a compaction does not grow. Nothing
+    checked that the compacting happened, and this repository's own briefing
+    drifted into a bullet appended per defect found. Raised by the user on
+    2026-12-15. See ADR-0070.
+    """
+    print("\nA briefing that only ever grows")
+    d = make_repo()
+    try:
+        state = d / "docs" / "project-memory" / "00-PROJECT-STATE.md"
+        seen = []
+        for i in range(1, 4):
+            run_hook("session_start.py", {"cwd": str(d), "session_id": f"s{i}"})
+            state.write_text(state.read_text(encoding="utf-8")
+                             + f"\n- a bullet appended in session {i}\n",
+                             encoding="utf-8")
+            out, _e, _r = run_hook("stop_gate.py",
+                                   {"cwd": str(d), "session_id": f"s{i}"})
+            seen.append("only grown" in out)
+        check("one session of growth is not a finding", not seen[0], str(seen))
+        check("nor two", not seen[1], str(seen))
+        check("three sessions running is", seen[2], str(seen))
+
+        # A session that takes something out is compacting; the streak ends.
+        run_hook("session_start.py", {"cwd": str(d), "session_id": "s4"})
+        state.write_text("# State\n\nCompacted.\n", encoding="utf-8")
+        out4, _e4, _r4 = run_hook("stop_gate.py",
+                                  {"cwd": str(d), "session_id": "s4"})
+        check("a session that removes a line resets it",
+              "only grown" not in out4, out4[:200])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -3828,6 +4022,11 @@ def main():
               test_a_reversed_rejection_is_not_asserted_as_settled,
               test_half_a_reversal_is_reported_rather_than_trusted,
               test_the_index_has_a_subject_index_and_back_references,
+              test_the_default_ledger_path_cannot_leave_the_project,
+              test_pre_compact_speaks_only_where_the_project_asked_for_it,
+              test_a_record_without_a_status_is_not_a_decision_in_force,
+              test_a_record_title_is_a_single_line,
+              test_a_briefing_that_only_grows_is_reported,
               test_messages_name_the_projects_own_files,
               test_installed_project_is_not_told_to_backfill,
               test_history_with_no_recoverable_reasoning,

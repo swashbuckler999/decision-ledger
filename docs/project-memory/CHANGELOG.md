@@ -154,3 +154,5 @@ carries the reasoning.
 - 2026-12-15 Confirmed by reproduction: the default ledger path is not containment-checked, so a symlink at `docs/project-memory` sends every write outside the project. ADR-0068 had rejected this finding; its own re-evaluation trigger fired the same day (ADR-0068 Diversions)
 - 2026-12-15 Verified and bounded: a record title with newlines injects YAML frontmatter keys. Inert today only because the scaffold emits every key after the title and the parser takes last-wins - an invariant nothing records or checks (ADR-0068 Diversions)
 
+- 2026-12-15 **ADR-0069** Fail closed where the ledger leaves the project, and three more - `docs/project-memory/decisions/ADR-0069-fail-closed-where-the-ledger-leaves-the-project-.md`
+- 2026-12-15 **ADR-0070** A briefing that only grows is not a compaction - `docs/project-memory/decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md`

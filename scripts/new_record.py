@@ -144,6 +144,19 @@ def main():
     if not title:
         print("a title is required", file=sys.stderr)
         return 1
+    # The title goes straight into YAML frontmatter. A newline in it does not
+    # make a long title, it makes new frontmatter keys: `status`, `tags` and
+    # anything else the caller cares to write. Today the scaffold happens to
+    # emit every key it uses *after* the title, and the reader takes the last
+    # value, so an injected one loses -- but that is an accident of ordering
+    # that nothing states and nothing checks, and it stops being true the
+    # first time a key is added or a real YAML parser is used. Rejected at
+    # the door instead (ADR-0069).
+    bad = sorted({c for c in title if ord(c) < 32 or ord(c) == 127})
+    if bad:
+        shown = ", ".join(repr(c) for c in bad)
+        print(f"a title must be a single line: remove {shown}", file=sys.stderr)
+        return 1
 
     folder = L.path_for(L.KIND_KEY[kind])
     try:
