@@ -84,6 +84,7 @@ What was chosen, and why.
 | [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md) | What the external review got right, and the one it got wrong | accepted | 2026-12-15 |
 | [ADR-0069](decisions/ADR-0069-fail-closed-where-the-ledger-leaves-the-project-.md) | Fail closed where the ledger leaves the project, and three more | accepted | 2026-12-15 |
 | [ADR-0070](decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md) | A briefing that only grows is not a compaction | accepted | 2026-12-15 |
+| [ADR-0071](decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md) | Measure the context in tokens, with an estimator rather than a dependency | accepted | 2026-12-15 |
 
 
 ## Rejections
@@ -126,7 +127,7 @@ Every record that touches each topic, from its `tags`.
 - **briefing** — [ADR-0050](decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md)
 - **bypass-mode** — [ADR-0049](decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md)
 - **change-detection** — [ADR-0047](decisions/ADR-0047-change-detection-stops-depending-on-git.md), [REJ-0010](rejections/REJ-0010-parsing-gitignore-in-the-tree-walk.md)
-- **cold-start** — [ADR-0005](decisions/ADR-0005-state-file-hand-maintained-and-capped.md), [ADR-0015](decisions/ADR-0015-reconstruct-a-ledger-from-git-history.md), [ADR-0017](decisions/ADR-0017-warn-when-records-exist-with-no-briefing.md), [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md), [ADR-0065](decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md), [ADR-0066](decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md), [ADR-0067](decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md), [ADR-0070](decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md)
+- **cold-start** — [ADR-0005](decisions/ADR-0005-state-file-hand-maintained-and-capped.md), [ADR-0015](decisions/ADR-0015-reconstruct-a-ledger-from-git-history.md), [ADR-0017](decisions/ADR-0017-warn-when-records-exist-with-no-briefing.md), [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md), [ADR-0065](decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md), [ADR-0066](decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md), [ADR-0067](decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md), [ADR-0070](decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md), [ADR-0071](decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md)
 - **concurrency** — [ADR-0023](decisions/ADR-0023-serialise-ledger-writes-with-a-lock-file.md), [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md)
 - **config** — [ADR-0020](decisions/ADR-0020-treat-a-config-of-the-wrong-shape-as-absent.md), [ADR-0046](decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md), [ADR-0061](decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md)
 - **constraints** — [ADR-0052](decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md)
@@ -151,7 +152,7 @@ Every record that touches each topic, from its `tags`.
 - **git** — [ADR-0018](decisions/ADR-0018-recognise-worktrees-and-submodules-as-git.md), [ADR-0052](decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md)
 - **handover** — [ADR-0061](decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md)
 - **history** — [ADR-0052](decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md)
-- **hooks** — [ADR-0003](decisions/ADR-0003-hooks-carry-enforcement-not-instructions.md), [ADR-0017](decisions/ADR-0017-warn-when-records-exist-with-no-briefing.md), [ADR-0036](decisions/ADR-0036-fall-back-from-python-to-python3-in-the-hook-com.md), [ADR-0042](decisions/ADR-0042-the-installing-session-cannot-verify-its-own-ins.md), [ADR-0044](decisions/ADR-0044-a-test-must-never-write-to-the-project-it-tests.md), [ADR-0045](decisions/ADR-0045-installing-into-a-project-is-the-opt-in-and-sile.md), [ADR-0057](decisions/ADR-0057-take-the-project-over-do-not-decline-to-start.md), [ADR-0058](decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md), [ADR-0059](decisions/ADR-0059-tell-a-scaffold-from-a-history-by-age-and-size.md), [ADR-0062](decisions/ADR-0062-the-stop-gate-speaks-where-the-ledger-is-missing.md), [ADR-0063](decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md), [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md), [ADR-0065](decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md), [ADR-0066](decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md), [ADR-0069](decisions/ADR-0069-fail-closed-where-the-ledger-leaves-the-project-.md), [ADR-0070](decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md), [REJ-0009](rejections/REJ-0009-silence-when-a-project-has-not-opted-in.md)
+- **hooks** — [ADR-0003](decisions/ADR-0003-hooks-carry-enforcement-not-instructions.md), [ADR-0017](decisions/ADR-0017-warn-when-records-exist-with-no-briefing.md), [ADR-0036](decisions/ADR-0036-fall-back-from-python-to-python3-in-the-hook-com.md), [ADR-0042](decisions/ADR-0042-the-installing-session-cannot-verify-its-own-ins.md), [ADR-0044](decisions/ADR-0044-a-test-must-never-write-to-the-project-it-tests.md), [ADR-0045](decisions/ADR-0045-installing-into-a-project-is-the-opt-in-and-sile.md), [ADR-0057](decisions/ADR-0057-take-the-project-over-do-not-decline-to-start.md), [ADR-0058](decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md), [ADR-0059](decisions/ADR-0059-tell-a-scaffold-from-a-history-by-age-and-size.md), [ADR-0062](decisions/ADR-0062-the-stop-gate-speaks-where-the-ledger-is-missing.md), [ADR-0063](decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md), [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md), [ADR-0065](decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md), [ADR-0066](decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md), [ADR-0069](decisions/ADR-0069-fail-closed-where-the-ledger-leaves-the-project-.md), [ADR-0070](decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md), [ADR-0071](decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md), [REJ-0009](rejections/REJ-0009-silence-when-a-project-has-not-opted-in.md)
 - **index** — [ADR-0067](decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md)
 - **install** — [ADR-0025](decisions/ADR-0025-a-deterministic-install-page-written-for-agents.md), [ADR-0026](decisions/ADR-0026-install-the-plugin-and-drive-it-from-the-install.md), [ADR-0031](decisions/ADR-0031-anchor-every-script-path-the-instructions-give.md), [ADR-0036](decisions/ADR-0036-fall-back-from-python-to-python3-in-the-hook-com.md), [ADR-0041](decisions/ADR-0041-enable-takes-its-own-scope-and-the-install-page-.md), [ADR-0042](decisions/ADR-0042-the-installing-session-cannot-verify-its-own-ins.md), [ADR-0045](decisions/ADR-0045-installing-into-a-project-is-the-opt-in-and-sile.md), [ADR-0046](decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md), [ADR-0053](decisions/ADR-0053-the-docs-kept-prescribing-what-adr-0036-automated.md), [ADR-0057](decisions/ADR-0057-take-the-project-over-do-not-decline-to-start.md), [ADR-0058](decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md), [ADR-0063](decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md), [REJ-0009](rejections/REJ-0009-silence-when-a-project-has-not-opted-in.md), [REJ-0011](rejections/REJ-0011-create-the-ledger-beside-established-notes-befor.md)
 - **instructions** — [ADR-0034](decisions/ADR-0034-a-missing-file-is-a-gap-to-report-never-a-stop.md)
@@ -160,6 +161,7 @@ Every record that touches each topic, from its `tags`.
 - **limitation** — [ADR-0063](decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md)
 - **live-session** — [ADR-0031](decisions/ADR-0031-anchor-every-script-path-the-instructions-give.md), [ADR-0032](decisions/ADR-0032-let-the-script-own-the-changelog-entry.md), [ADR-0033](decisions/ADR-0033-tell-this-sessions-work-from-the-trees-existing-.md), [ADR-0034](decisions/ADR-0034-a-missing-file-is-a-gap-to-report-never-a-stop.md), [ADR-0035](decisions/ADR-0035-a-committed-record-is-still-a-record.md)
 - **live-trial** — [ADR-0026](decisions/ADR-0026-install-the-plugin-and-drive-it-from-the-install.md)
+- **measurement** — [ADR-0071](decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md)
 - **method** — [ADR-0027](decisions/ADR-0027-replay-whole-sessions-not-single-hooks.md)
 - **network** — [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md)
 - **no-git** — [ADR-0047](decisions/ADR-0047-change-detection-stops-depending-on-git.md), [ADR-0050](decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md), [REJ-0010](rejections/REJ-0010-parsing-gitignore-in-the-tree-walk.md)
@@ -196,6 +198,7 @@ Every record that touches each topic, from its `tags`.
 - **stop-hook** — [ADR-0028](decisions/ADR-0028-the-activity-trail-is-not-a-recording.md), [ADR-0033](decisions/ADR-0033-tell-this-sessions-work-from-the-trees-existing-.md), [ADR-0035](decisions/ADR-0035-a-committed-record-is-still-a-record.md), [ADR-0047](decisions/ADR-0047-change-detection-stops-depending-on-git.md), [ADR-0048](decisions/ADR-0048-the-stop-gate-reports-what-each-store-received.md)
 - **testing** — [ADR-0027](decisions/ADR-0027-replay-whole-sessions-not-single-hooks.md), [ADR-0030](decisions/ADR-0030-test-skill-selection-against-the-advertised-text.md), [ADR-0044](decisions/ADR-0044-a-test-must-never-write-to-the-project-it-tests.md)
 - **tests** — [ADR-0051](decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md), [ADR-0053](decisions/ADR-0053-the-docs-kept-prescribing-what-adr-0036-automated.md)
+- **token-efficiency** — [ADR-0071](decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md)
 - **triage** — [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md)
 - **trial** — [ADR-0029](decisions/ADR-0029-trial-the-whole-flow-on-copies-of-real-projects.md)
 - **upgrade** — [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md), [ADR-0058](decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md), [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md)
@@ -218,10 +221,10 @@ Read this before changing or superseding a record: these are the records that al
 | Record | Cited by |
 |---|---|
 | [ADR-0001](decisions/ADR-0001-package-as-a-plugin-rather-than-a-bare-skill.md) | ADR-0003, CR-0001 |
-| [ADR-0002](decisions/ADR-0002-visible-docs-directory-for-the-ledger.md) | REJ-0001 |
+| [ADR-0002](decisions/ADR-0002-visible-docs-directory-for-the-ledger.md) | ADR-0071, REJ-0001 |
 | [ADR-0003](decisions/ADR-0003-hooks-carry-enforcement-not-instructions.md) | ADR-0001, ADR-0007, ADR-0012, ADR-0020, ADR-0026, ADR-0028, ADR-0030, ADR-0031, ADR-0036, ADR-0040, ADR-0061, ADR-0064, ADR-0066, ADR-0070, REJ-0002, REJ-0004, REJ-0005 |
 | [ADR-0004](decisions/ADR-0004-separate-namespaces-for-adr-rej-and-cr.md) | ADR-0005, ADR-0065, REJ-0003 |
-| [ADR-0005](decisions/ADR-0005-state-file-hand-maintained-and-capped.md) | ADR-0006, ADR-0064, ADR-0066, ADR-0067, ADR-0070 |
+| [ADR-0005](decisions/ADR-0005-state-file-hand-maintained-and-capped.md) | ADR-0006, ADR-0064, ADR-0066, ADR-0067, ADR-0070, ADR-0071 |
 | [ADR-0006](decisions/ADR-0006-constraints-get-their-own-append-only-file.md) | ADR-0007, ADR-0008, ADR-0009, ADR-0021, ADR-0034 |
 | [ADR-0007](decisions/ADR-0007-mechanical-check-for-state-file-loss.md) | ADR-0008, ADR-0034, ADR-0050 |
 | [ADR-0008](decisions/ADR-0008-never-overwrite-a-file-we-did-not-write.md) | ADR-0009, ADR-0014, ADR-0019, ADR-0020, ADR-0023, ADR-0024, ADR-0045, ADR-0048, ADR-0057, ADR-0069 |
@@ -268,10 +271,11 @@ Read this before changing or superseding a record: these are the records that al
 | [ADR-0059](decisions/ADR-0059-tell-a-scaffold-from-a-history-by-age-and-size.md) | ADR-0057, REJ-0011 |
 | [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md) | ADR-0055, ADR-0068 |
 | [ADR-0061](decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md) | ADR-0057, ADR-0059, ADR-0064, ADR-0065, REJ-0011 |
-| [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md) | ADR-0005, ADR-0066, ADR-0070 |
+| [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md) | ADR-0005, ADR-0066, ADR-0070, ADR-0071 |
 | [ADR-0065](decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md) | ADR-0067, ADR-0068, ADR-0069 |
-| [ADR-0066](decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md) | ADR-0005, ADR-0064, ADR-0067, ADR-0069, ADR-0070 |
+| [ADR-0066](decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md) | ADR-0005, ADR-0064, ADR-0067, ADR-0069, ADR-0070, ADR-0071 |
 | [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md) | ADR-0069 |
+| [ADR-0070](decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md) | ADR-0071 |
 | [CR-0002](change-requests/CR-0002-adapt-to-projects-that-already-keep-notes.md) | ADR-0009, ADR-0010, REJ-0006 |
 | [REJ-0001](rejections/REJ-0001-hidden-directory-for-project-memory.md) | ADR-0002 |
 | [REJ-0002](rejections/REJ-0002-global-claude-md-mandate-as-enforcement.md) | ADR-0003 |

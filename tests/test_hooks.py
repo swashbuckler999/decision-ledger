@@ -3984,6 +3984,83 @@ def test_a_briefing_that_only_grows_is_reported():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_context_is_measured_in_the_unit_it_is_charged_in():
+    """A line limit is not a token budget -- the external review's phrase.
+
+    The briefing had a line cap, then no cap, then a growth check, and at no
+    point did anything measure what the injection actually cost. See ADR-0071.
+    """
+    print("\nContext cost is measured, reported and capped")
+    sys.path.insert(0, str(SCRIPTS))
+    import _ledger as L
+    try:
+        # The estimator's shape: punctuation and paths cost more than their
+        # word count suggests, long words more than their piece count does.
+        prose = L.estimate_tokens("the quick brown fox jumps over the lazy dog")
+        path = L.estimate_tokens("docs/project-memory/decisions/ADR-0069-x.md")
+        check("prose is counted at roughly a token a word",
+              9 <= prose <= 14, str(prose))
+        check("a path costs far more than its one word",
+              path >= 12, str(path))
+        check("a long word is split rather than counted once",
+              L.estimate_tokens("internationalization") >= 4,
+              str(L.estimate_tokens("internationalization")))
+        check("nothing costs nothing", L.estimate_tokens("") == 0)
+        check("the estimate grows with the text",
+              L.estimate_tokens("a b c d e f g h") > L.estimate_tokens("a b"))
+
+        d = make_repo()
+        try:
+            state = d / "docs" / "project-memory" / "00-PROJECT-STATE.md"
+            state.write_text("# State\n\n" + "A line of briefing.\n" * 40,
+                             encoding="utf-8")
+            payload = {"cwd": str(d), "session_id": "cost-1"}
+            run_hook("session_start.py", payload)
+            recorded = L.read_context_cost(d, payload)
+            check("SessionStart records what it injected",
+                  recorded is not None and recorded > 0, str(recorded))
+
+            # No ceiling: nothing is said, for ADR-0066's reason.
+            out, _e, _r = run_hook("stop_gate.py", payload)
+            check("no ceiling means no warning",
+                  "over the ceiling" not in out, out[:160])
+
+            (d / ".ledger.json").write_text(
+                json.dumps({"context_max_tokens": 50}), encoding="utf-8")
+            out2, _e2, _r2 = run_hook("stop_gate.py", payload)
+            check("a ceiling the project set is reported when passed",
+                  "over the ceiling" in out2, out2[:160] or "(silence)")
+            check("and the message carries both numbers",
+                  str(recorded) in out2 and "50" in out2, out2[:200])
+
+            (d / ".ledger.json").write_text(
+                json.dumps({"context_max_tokens": 100000}), encoding="utf-8")
+            out3, _e3, _r3 = run_hook("stop_gate.py",
+                                      {"cwd": str(d), "session_id": "cost-2"})
+            check("and stays quiet under the ceiling",
+                  "over the ceiling" not in out3, out3[:160])
+
+            # A bad value reads as absent, like the rest of the config.
+            (d / ".ledger.json").write_text(
+                json.dumps({"context_max_tokens": True}), encoding="utf-8")
+            check("a bool is not a token ceiling",
+                  L.context_max_tokens({"cwd": str(d)}) is None)
+
+            report = subprocess.run(
+                [sys.executable, str(SCRIPTS / "context_cost.py")],
+                capture_output=True, text=True,
+                env=dict(os.environ, LEDGER_PROJECT_DIR=str(d)), timeout=60)
+            check("the report runs and names the unit",
+                  report.returncode in (0, 1) and "tokens" in report.stdout,
+                  report.stderr[:200])
+            check("and breaks the figure down by source",
+                  "By source" in report.stdout, report.stdout[:200])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    finally:
+        sys.path[:] = [q for q in sys.path if q != str(SCRIPTS)]
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -4027,6 +4104,7 @@ def main():
               test_a_record_without_a_status_is_not_a_decision_in_force,
               test_a_record_title_is_a_single_line,
               test_a_briefing_that_only_grows_is_reported,
+              test_context_is_measured_in_the_unit_it_is_charged_in,
               test_messages_name_the_projects_own_files,
               test_installed_project_is_not_told_to_backfill,
               test_history_with_no_recoverable_reasoning,

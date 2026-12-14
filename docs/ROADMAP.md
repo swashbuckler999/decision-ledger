@@ -103,7 +103,7 @@ Decide separately whether `.claude/settings.json` should stay tracked.
 *Done when:* a record answers the question; injected content carries its
 provenance; the README says plainly what a clone of a ledger repository does.
 
-### 2. Make the context cost measurable
+### 2. Make the context cost measurable -- done 2026-12-15 (ADR-0071)
 
 The review's "a line limit is not a token budget" is correct and now has a
 number: 18,516 bytes a session, which only grows with the project. ADR-0070
@@ -112,7 +112,11 @@ added a check that the briefing is being *rewritten*; nothing measures what it
 tokens rather than lines.
 
 *Done when:* the injected size is measured and reported in the units that are
-billed, with a ceiling expressed in the same units.
+billed, with a ceiling expressed in the same units. **Met.** The figure is
+~4,800 tokens a session here, `context_cost.py` breaks it down, and
+`context_max_tokens` sets a ceiling. What it exposed is the next problem: the
+decisions-in-force list is injected whole and grows monotonically, which is
+item 6 below rather than part of this one.
 
 ### 3. Finish the concurrency question
 
@@ -147,6 +151,20 @@ path both read files the user did not choose one by one.
 
 *Done when:* a redaction pass and configurable exclusions exist, with tests
 that a planted secret does not reach a record.
+
+### 6. Decide what the arriving agent is owed
+
+Measuring the context (item 2) made the next question concrete rather than
+theoretical: the decisions-in-force list is one line per accepted decision,
+injected whole, growing forever -- ~1,250 tokens for 67 records here. Ranking
+by relevance, injecting only the recent and the load-bearing, or lazy-loading
+by reference all reduce it, and all trade against ADR-0002's guarantee,
+because a decision that is not injected is one the arriving agent does not
+know exists. That is the cold-start promise itself, so it is a decision for
+the owner, not an optimisation.
+
+*Done when:* a record settles what an arriving agent is owed, and the
+injection matches it.
 
 ## What is proposed and should not be built yet
 

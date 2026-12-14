@@ -11,7 +11,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude_Code-2.1+-d97757?style=for-the-badge&labelColor=1c1917)](https://claude.com/claude-code)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&labelColor=1c1917&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-16a34a?style=for-the-badge&labelColor=1c1917)](#requirements)
-[![Checks](https://img.shields.io/badge/checks-602_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
+[![Checks](https://img.shields.io/badge/checks-616_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
 [![Corpus](https://img.shields.io/badge/designed_against-82_real_projects-6e5494?style=for-the-badge&labelColor=1c1917)](docs/corpus-survey.md)
 [![License](https://img.shields.io/badge/license-MIT-57534e?style=for-the-badge&labelColor=1c1917)](LICENSE)
 
@@ -303,6 +303,17 @@ nothing in it is detail no record holds. Set `"state_max_lines"` in
 applies, and the plugin tells you rather than quietly handing a session most of
 a file.
 
+What the briefing costs is a separate question from how long it is, and it is
+the one you are billed for. Everything the plugin injects at the start of a
+session — the briefing, the constraints, the decisions in force, the settled
+rejections — is measured in tokens and the figure is kept. `context_cost.py`
+prints it, broken down by source, so you can see which part is expensive
+rather than guessing from line counts. Set `"context_max_tokens"` in
+`.ledger.json` and you are told when a session passes it. The counts are
+estimates, accurate enough to decide what to compact and not accurate enough
+to bill anyone: the plugin ships no dependencies, so it does no real
+tokenization.
+
 > [!IMPORTANT]
 > `00-PROJECT-STATE.md` is the only file that gets rewritten, and **nothing is
 > allowed to exist solely inside it.** Everything else is append-only and never
@@ -501,6 +512,7 @@ Mostly you do not. The hooks fire on their own and the agent invokes
 | `python "<plugin>\scripts\check_state.py" --project .` | Lists anything dropped from the state file that exists nowhere else |
 | `python "<plugin>\scripts\check_version.py"` | Which version you have, and whether a newer one is on disk |
 | `python "<plugin>\scripts\build_index.py" --project .` | After adding records by hand |
+| `python "<plugin>\scripts\context_cost.py"` | What your session context costs in tokens, by source |
 | `python "<plugin>\scripts\continuity_note.py" --project . --settings` | To warn whoever opens this repository without the plugin |
 
 ### When the next person has nothing installed
@@ -589,7 +601,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**602 checks**, dependency-free. Each one drives a hook with the JSON payload
+**616 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -648,7 +660,7 @@ built and thrown away.
 
 > **v0.2.0 — early, and specific about why.**
 >
-> **Covered:** 602 unit checks and a 25-check session replay. Read-only passes
+> **Covered:** 616 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —

@@ -200,6 +200,42 @@ GROWTH_MESSAGE = (
 )
 
 
+BUDGET_MESSAGE = (
+    "**This project's session context is over the ceiling it set.** The last "
+    "briefing injection cost about **{tokens} tokens**; `context_max_tokens` "
+    "is {cap}.\n\n"
+    "That estimate covers everything SessionStart assembled -- the briefing, "
+    "the constraints, the decisions in force, the settled rejections and the "
+    "script paths -- and it is charged on every session of this project, "
+    "before any work begins. Bring it down by compacting the briefing and "
+    "moving what has become history into records, not by cutting what a "
+    "session needs to know: a ceiling met by dropping a live constraint costs "
+    "more than it saves. `python <plugin>/scripts/context_cost.py` breaks the "
+    "figure down by source -- the briefing names the absolute path."
+)
+
+
+def context_budget_warning(cwd, payload):
+    """Injected context over a ceiling the project asked for.
+
+    Only where it asked. ADR-0066 settled that an unrequested limit on the
+    briefing is wrong, and nothing about changing the unit changes that
+    argument -- a big project's context is legitimately big.
+
+    The number is the one SessionStart recorded after assembling the text, so
+    this reports what was really sent rather than a reconstruction of it.
+    """
+    cap = L.context_max_tokens(payload)
+    if cap is None:
+        return None
+    tokens = L.read_context_cost(cwd, payload)
+    if tokens is None or tokens <= cap:
+        return None
+    if already_reported(cwd, "last-over-budget", str(tokens), payload):
+        return None
+    return BUDGET_MESSAGE.format(tokens=tokens, cap=cap)
+
+
 def briefing_growth_warning(cwd, payload):
     """A briefing that only ever gains lines has stopped being a compaction.
 
@@ -614,6 +650,7 @@ def body():
                             missing_briefing_warning(cwd, payload),
                             briefing_length_warning(cwd, payload),
                             briefing_growth_warning(cwd, payload),
+                            context_budget_warning(cwd, payload),
                             reversal_warning(cwd, payload),
                             frozen_warning(cwd, files, payload),
                             unrecorded_warning(cwd, files, payload),

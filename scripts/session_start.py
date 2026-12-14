@@ -650,7 +650,16 @@ def body():
     # settled that the two channels are not interchangeable, which cuts both
     # ways: some things belong in neither.
     extra = {"systemMessage": RUNAWAY_MESSAGE.format(**runaway)} if runaway else None
-    L.emit_context("SessionStart", "\n".join(parts), extra=extra)
+    text = "\n".join(parts)
+
+    # What this actually cost, in the unit a session is charged in. Recorded
+    # rather than reported: a line saying "this briefing cost N tokens" would
+    # itself cost tokens, say nothing the agent can act on, and be wrong the
+    # moment it was written. The Stop gate reads the number, and
+    # scripts/context_cost.py prints it on demand. ADR-0071.
+    L.write_context_cost(L.project_dir(payload), L.estimate_tokens(text), payload)
+
+    L.emit_context("SessionStart", text, extra=extra)
 
 
 L.guard(body)

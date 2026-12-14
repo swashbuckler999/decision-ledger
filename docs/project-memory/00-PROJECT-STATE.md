@@ -30,7 +30,7 @@ Working skeleton, not yet exercised in anger.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 602 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 616 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -174,6 +174,13 @@ the user's own words.
    behind it — claude.ai/settings/plugins/submit
 
 ## Open questions
+
+- The decisions-in-force list is injected whole, one line per accepted
+  decision, and grows monotonically: ~1,250 tokens for 67 records today
+  against a ~4,800-token total (ADR-0071 measured it). Every way of reducing
+  it trades against ADR-0002's cold-start guarantee, since a decision not
+  injected is one the arriving agent does not know exists. Not yet decided;
+  `docs/ROADMAP.md` item 6.
 
 - Does the Stop reminder earn its place, or does it become wallpaper? There
   are now three warnings on that hook, so the noise question is sharper.

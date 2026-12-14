@@ -199,6 +199,82 @@ def state_max_lines(payload=None):
     return None
 
 
+def estimate_tokens(text):
+    """Roughly how many tokens `text` costs an agent. An estimate, never exact.
+
+    The project ships no dependencies and runs inside hooks with a timeout, so
+    a real tokenizer is out (ADR-0071 records that trade and what would
+    reverse it). What follows is arithmetic on the shapes that actually drive
+    a BPE tokenizer's output:
+
+    - Words and punctuation marks each cost about one token. `re` splits those
+      apart, which is why a path like `docs/project-memory/ADR-0069.md` is
+      counted as the dozen-odd pieces it really is rather than as one word.
+    - A long word is split further than that, and four characters a token is
+      the long-standing rule of thumb for English prose, so the larger of the
+      two readings is taken.
+
+    Being wrong by a fifth in the right unit beats being exactly right in the
+    wrong one: a line count says nothing at all about what a session is
+    charged, and that was the point the external review made.
+    """
+    if not text:
+        return 0
+    pieces = len(re.findall(r"\w+|[^\w\s]", text))
+    by_characters = -(-len(text) // 4)  # ceiling division
+    return max(by_characters, round(pieces * 1.1))
+
+
+def context_max_tokens(payload=None):
+    """A ceiling on injected context this project asked for, or None.
+
+    Unset is the normal case and means no ceiling, for ADR-0066's reason: a
+    big project's briefing is legitimately big, and a limit nobody asked for
+    cuts it. Read exactly like `state_max_lines`, including the bool
+    exclusion, so there is one way to express a number in this config.
+    """
+    value = config(payload).get("context_max_tokens")
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value)
+    if isinstance(value, int) and value > 0:
+        return value
+    return None
+
+
+def write_context_cost(cwd, tokens, payload=None):
+    """Record what the last injection actually cost, for the Stop gate to read.
+
+    Written by SessionStart because only SessionStart knows what it assembled.
+    Recomputing it elsewhere would measure a reconstruction instead, and the
+    number worth having is the one that was really sent.
+    """
+    target = state_dir(cwd, payload)
+    if target is None:
+        return
+    try:
+        (target / "ledger-context-cost").write_text(
+            json.dumps({"tokens": int(tokens), "at": now_iso()}),
+            encoding="utf-8")
+    except OSError:
+        pass
+
+
+def read_context_cost(cwd, payload=None):
+    """What the last injection cost, or None if nothing has recorded one."""
+    target = state_dir(cwd, payload)
+    if target is None:
+        return None
+    try:
+        data = json.loads(
+            (target / "ledger-context-cost").read_text(encoding="utf-8"))
+        value = int(data.get("tokens"))
+        return value if value >= 0 else None
+    except Exception:
+        return None
+
+
 def state_line_budget(payload=None):
     """(limit, chosen) -- how many briefing lines are injected, and by whom.
 
