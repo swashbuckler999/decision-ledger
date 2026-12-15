@@ -22,7 +22,13 @@ and have already failed.
 
 ## Current status
 
-Working skeleton, not yet exercised in anger.
+**v0.3.0, released 2026-12-15** — the token budget, the provenance line,
+secret redaction and the concurrency fix (ADR-0071 to ADR-0074), plus the
+versioning rule that got them to anyone's machine (ADR-0076).
+
+~~Working skeleton, not yet exercised in anger.~~ Retired on 2026-12-15:
+149 records across six projects, 68 of them outside this one. The phrase was
+accurate in November and too modest by December.
 
 - Plugin manifest, marketplace entry and layout — done
 - Five skills: `decision-ledger`, `cold-start`, `wrap-session`,

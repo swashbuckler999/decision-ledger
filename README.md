@@ -8,6 +8,7 @@
 
 <br>
 
+[![Version](https://img.shields.io/badge/version-0.3.0-d97757?style=for-the-badge&labelColor=1c1917)](https://github.com/swashbuckler999/decision-ledger/releases/latest)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-2.1+-d97757?style=for-the-badge&labelColor=1c1917)](https://claude.com/claude-code)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&labelColor=1c1917&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-16a34a?style=for-the-badge&labelColor=1c1917)](#requirements)
@@ -796,6 +797,15 @@ built and thrown away.
 ---
 
 <div align="center">
+
+**v0.3.0** — [what changed](docs/RELEASES.md) · [all releases](https://github.com/swashbuckler999/decision-ledger/releases)
+
+Upgrade with `claude plugin marketplace update sayan-skills` then
+`claude plugin update decision-ledger@sayan-skills`. The version moves
+whenever behaviour moves, so an upgrade that reports no change means there
+was none.
+
+<br>
 
 **MIT** · [LICENSE](LICENSE) · built by [Sayan Majumder](https://github.com/swashbuckler999)
 

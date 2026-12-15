@@ -166,3 +166,4 @@ carries the reasoning.
 - 2026-12-15 **ADR-0075** Name the copy that is running, or the observation is about nothing - `docs/project-memory/decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md`
 - 2026-12-15 **ADR-0076** Move the version when behaviour moves, and release it - `docs/project-memory/decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md`
 - 2026-12-15 **CR-0003** The activity trail records writes it cannot name - `docs/project-memory/change-requests/CR-0003-the-activity-trail-records-writes-it-cannot-name.md`
+- 2026-12-15 **Released v0.3.0** - the token budget, the provenance line, secret redaction and the concurrency fix, and the version label now moves whenever behaviour does - `docs/RELEASES.md`

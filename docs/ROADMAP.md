@@ -12,6 +12,13 @@ this machine says something different.
 
 ## Where the reviews leave us
 
+**Shipped as v0.3.0 on 2026-12-15:** items 1, 2, 3 and 5 below, plus the
+versioning rule that got them onto a machine (ADR-0076) — for four days the
+label had not moved while all four landed, so every upgrade path reported
+installs current. Items 4 and 6 remain, and item 4 now opens with a row 0
+that records the running commit.
+
+
 **Phase 0 closed on 2026-12-15.** Both reproduced findings are fixed with a
 regression test each, PreCompact scope is settled, and the suite is 602 checks
 (ADR-0069). Nothing in either review's P0 remains open.
