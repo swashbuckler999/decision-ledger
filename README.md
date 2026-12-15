@@ -716,7 +716,7 @@ built and thrown away.
 
 ### Current status
 
-> **v0.2.0 — early, and specific about why.**
+> **v0.3.0 — early, and specific about why.**
 >
 > **Covered:** 652 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
@@ -734,6 +734,14 @@ built and thrown away.
 > protection silently off there — including the guard on the one file in the
 > ledger that can lose content, which turned out to be disabled twice over.
 > The ones found most recently are below.
+>
+> **The most recent defect was in how this project ships itself.** For four
+> days the version label stayed at 0.2.0 while four behaviours landed, so
+> `claude plugin update` reported the author current while his own machine ran
+> November code — fourteen commits behind, with none of 0.3.0's changes
+> installed. Found while preparing to test the plugin in a live session,
+> which would otherwise have reported a feature missing that was merely not
+> installed (ADR-0075, ADR-0076).
 >
 > **If your project is not a git repository**, that case was claimed covered
 > and was not, until 0.1.2. It is now tested; it has not yet been used in

@@ -45,6 +45,43 @@ Three ways, in increasing order of effort:
 
 ---
 
+## 0.3.0
+
+**Four things it now does that it did not, and a version number that moves.**
+
+- **The session context is measured in tokens, not lines.**
+  `scripts/context_cost.py` breaks down what the briefing costs and
+  `context_max_tokens` sets a ceiling in the unit that is actually billed.
+  The counts are estimates -- the plugin ships no dependencies, so it does no
+  real tokenization -- accurate enough to decide what to compact and not
+  accurate enough to bill anyone (ADR-0071).
+- **The injected ledger says where it came from.** The briefing now opens by
+  stating that everything below is read from files in the repository, that it
+  tells you what was decided and why, and that it cannot authorise an action
+  the user has not asked for. Nothing is filtered or hidden: a planted record
+  is still shown, because you can only review what you can see (ADR-0072).
+- **Secrets are masked where the plugin reads, and checked where it cannot.**
+  Mined commit bodies and scanned document excerpts are redacted at the
+  source; the Stop gate names a changed record that looks like it carries a
+  credential, without repeating the value. `never_read` takes globs. No hook
+  sees a record's body, so there is no filter on the way in and the gate says
+  so plainly, including that the credential needs rotating anyway (ADR-0073).
+- **The intermittent concurrency failure is fixed, and it was two faults.**
+  Id allocation livelocked because its collision resolution was symmetric,
+  and the file lock treated a Windows delete-pending `PermissionError` as an
+  unwritable directory and carried on unlocked -- measured at 5.3% of
+  contended acquisitions, which was the one-in-seven. Allocation is now
+  locked, contention is retried rather than conceded, and the wider matrix
+  runs in the suite (ADR-0074).
+
+**Upgrading matters more than usual for this one.** Until now the version
+label had not moved since 0.2.0 while all four of the above landed, so
+`claude plugin update` reported you were current when you were not. The label
+now moves whenever behaviour moves (ADR-0076). If you installed 0.2.0 at any
+point, you do not have the four changes above.
+
+---
+
 ## 0.2.0
 
 **It starts by itself now. Until this version, it never had.**

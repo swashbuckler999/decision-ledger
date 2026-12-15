@@ -164,3 +164,5 @@ carries the reasoning.
 - 2026-12-15 **ADR-0074** Lock the id allocation, and stop mistaking contention for a read-only disk - `docs/project-memory/decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md`
 - 2026-12-15 `docs/ROADMAP.md` — an eight-row protocol for item 4, the Plan Mode and prompt-count validation, so the one item that needs a live session takes minutes rather than an hour. Row 3 is the one that matters: a gate that nags about unrecorded work in Plan Mode is nagging about work the mode made impossible
 - 2026-12-15 **ADR-0075** Name the copy that is running, or the observation is about nothing - `docs/project-memory/decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md`
+- 2026-12-15 **ADR-0076** Move the version when behaviour moves, and release it - `docs/project-memory/decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md`
+- 2026-12-15 **CR-0003** The activity trail records writes it cannot name - `docs/project-memory/change-requests/CR-0003-the-activity-trail-records-writes-it-cannot-name.md`

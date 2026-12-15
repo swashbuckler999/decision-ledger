@@ -128,6 +128,24 @@ correct about the danger it names and still be the thing that fails.
 
 ## Diversions & Pivots
 
+**2026-12-15, within minutes of writing this.** The accepted gap confirmed
+itself. After committing this record, `claude plugin marketplace update`
+fetched the new commit and `claude plugin update --scope project` answered
+"already at the latest version (0.2.0)", declining to move the install from
+`1cfb6c9` to `98fe599`. It compares version strings, and the string had not
+moved. Harmless this time -- the new commit changes only documentation -- but
+it is the predicted behaviour arriving unprompted, and the two scratch
+projects created for the protocol are now on `98fe599` while the plugin's own
+repository runs `1cfb6c9`. Three installs, two commits, one version number.
+That is precisely why row 0 records the sha.
+
+**2026-12-15, the owner's correction.** This record treated the frozen version
+label as an accepted gap and answered it with sha-recording. The owner named
+the actual fault: a version may not stay still while behaviour moves. See
+ADR-0076, which bumps to 0.3.0 and makes the release part of finishing the
+work. Row 0 and the sha-recording stand; they are a developer's diagnostic,
+not the remedy for users, and this record read them as both.
+
 ## User's own words
 
 > How to run it? Should I change this thread in plan more and then you run it?

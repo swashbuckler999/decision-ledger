@@ -160,10 +160,19 @@ the user's own words.
    row 0 brings the installed copy to the commit under test, because the
    first attempt found it fourteen commits behind and row 1 would have
    reported a feature missing that was simply not installed (ADR-0075). This
-   project's install is now at HEAD; the other five are deliberately left on
-   0.1.x as the only field evidence of how that version behaves. The rows
-   need four short sessions in two scratch projects, and the permission
-   counts in rows 5 and 6 can only be observed by the owner.
+   project's install is now at HEAD. The rows need four short sessions in two
+   scratch projects, and the permission counts in rows 5 and 6 can only be
+   observed by the owner.
+
+   The five other projects were first left on 0.1.x, argued as the only field
+   evidence of how that version behaves. **Withdrawn the same day, by the
+   owner.** Nothing ships from 0.1.1 again, so that evidence answers a
+   question nobody will ask, while five live projects record real work
+   through a plugin with no secret check, no token measurement and the id
+   allocation livelock still in it. The handover half of the argument
+   contradicted what this file already said: ADR-0057's handover only fires
+   where there is no ledger, all six already had one, and the `no-ledger`
+   scratch project is that test.
 2. **Verify 0.2.0 in a real project with existing notes.** Install it
    somewhere that already has a changelog, confirm the handover offer appears
    at session start, that it repeats in a second session, and that saying yes
@@ -201,12 +210,18 @@ the user's own words.
   injected is one the arriving agent does not know exists. Not yet decided;
   `docs/ROADMAP.md` item 6.
 
-- A machine running the v0.2.0 *release* is ten commits behind `main` and
-  both staleness checks correctly report it current, because `plugin.json`
-  says 0.2.0 at both points. Accepted rather than closed (ADR-0075): keying
-  the notice on a commit sha would speak on every push, and cutting a release
-  per commit tells users nothing they can act on. It means a developer's
-  installed copy can only be trusted if its sha was checked.
+- ~~A machine running the v0.2.0 release is ten commits behind `main` and both
+  staleness checks correctly report it current.~~ **Answered, and the premise
+  was the fault.** The checks compare version labels and the label had not
+  moved while four behaviours landed. From 0.3.0 the version moves whenever
+  behaviour moves and a tagged release follows (ADR-0076). ADR-0075's
+  sha-recording stays as a developer's diagnostic, not as the remedy.
+
+- Whether an activity-trail entry should exist at all for a tool call whose
+  target is outside the project. The path is redacted correctly; the entry it
+  leaves says only that something happened somewhere else, and it lands in
+  Plan Mode, where no project work is possible. CR-0003, deliberately left
+  open until item 4 runs -- fixing it first would remove the evidence.
 
 - Does the Stop reminder earn its place, or does it become wallpaper? There
   are now three warnings on that hook, so the noise question is sharper.
