@@ -162,6 +162,7 @@ a row that shows nothing, which is itself the result.
 
 | # | Do this | Watch for |
 | --- | --- | --- |
+| 0 | Before anything: `claude plugin update decision-ledger@sayan-skills --scope project`, restart, then confirm the installed entry names the commit under test | The version label alone is not enough -- it did not move across ten commits (ADR-0075). Record the sha beside every row below |
 | 1 | Start a session in a project that has a ledger | The briefing arrives, opening with the provenance line (ADR-0072) |
 | 2 | Start a session in a project with **no** ledger | The Stop gate still speaks (ADR-0062), and nothing is created unasked |
 | 3 | Switch to Plan Mode, then edit nothing and end the turn | Whether the Stop gate fires at all, and whether it nags about unrecorded work that Plan Mode forbade making |
@@ -170,6 +171,11 @@ a row that shows nothing, which is itself the result.
 | 6 | Repeat 5 with `acceptEdits` | Same count, or a different one |
 | 7 | Run `/compact` in a session with a ledger | The PreCompact instructions arrive (ADR-0057's consent rule applies) |
 | 8 | End a session with uncommitted edits and no record | The unrecorded-work warning, once, not once per turn |
+
+Row 0 is not ceremony. The first attempt at this protocol found the
+installed plugin fourteen commits behind, with none of ADR-0071 through
+ADR-0074 in it: row 1 would have reported the provenance line missing,
+truly of the copy observed and falsely of the copy under test (ADR-0075).
 
 Row 3 is the one that matters. Plan Mode forbids edits, so a gate that nags
 about unrecorded work in Plan Mode is nagging about work the mode made

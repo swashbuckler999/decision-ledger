@@ -156,21 +156,29 @@ the user's own words.
 
 ## Immediate next steps
 
-1. **Verify 0.2.0 in a real project with existing notes.** Install it
+1. **Run the item 4 protocol.** The eight rows in `docs/ROADMAP.md`, now nine:
+   row 0 brings the installed copy to the commit under test, because the
+   first attempt found it fourteen commits behind and row 1 would have
+   reported a feature missing that was simply not installed (ADR-0075). This
+   project's install is now at HEAD; the other five are deliberately left on
+   0.1.x as the only field evidence of how that version behaves. The rows
+   need four short sessions in two scratch projects, and the permission
+   counts in rows 5 and 6 can only be observed by the owner.
+2. **Verify 0.2.0 in a real project with existing notes.** Install it
    somewhere that already has a changelog, confirm the handover offer appears
    at session start, that it repeats in a second session, and that saying yes
    runs the adoption. The whole of 0.1.1 and 0.1.2's opt-in work passed its
    tests and did nothing in the field; the only check that would have caught
    that is this one.
-2. ~~Run one interactive session.~~ **Done** (ADR-0031). Registration is
+3. ~~Run one interactive session.~~ **Done** (ADR-0031). Registration is
    **verified** — `claude plugin details` reports all five skills and all five
    hooks, and every hook was driven from the installed copy and behaved
    (ADR-0026). What is still unproven: that the harness *calls* them during a
    real session, and that a skill is ever *chosen* on its own from its
    `when_to_use`. A skill nobody invokes is invisible and no test here can
    detect it.
-3. Judge the Stop and UserPromptSubmit hooks on noise — tune or drop
-4. Consider submitting to Anthropic's plugin directory once it has real use
+4. Judge the Stop and UserPromptSubmit hooks on noise — tune or drop
+5. Consider submitting to Anthropic's plugin directory once it has real use
    behind it — claude.ai/settings/plugins/submit
 
 ## Open questions
@@ -192,6 +200,13 @@ the user's own words.
   it trades against ADR-0002's cold-start guarantee, since a decision not
   injected is one the arriving agent does not know exists. Not yet decided;
   `docs/ROADMAP.md` item 6.
+
+- A machine running the v0.2.0 *release* is ten commits behind `main` and
+  both staleness checks correctly report it current, because `plugin.json`
+  says 0.2.0 at both points. Accepted rather than closed (ADR-0075): keying
+  the notice on a commit sha would speak on every push, and cutting a release
+  per commit tells users nothing they can act on. It means a developer's
+  installed copy can only be trusted if its sha was checked.
 
 - Does the Stop reminder earn its place, or does it become wallpaper? There
   are now three warnings on that hook, so the noise question is sharper.

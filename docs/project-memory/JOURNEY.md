@@ -3,6 +3,7 @@
 The narrative, in order. What was tried, what was chosen, what was built and
 thrown away, and why. Append-only.
 
+
 ## 2026-11-24 - Founding session
 
 ### How it started
@@ -1557,3 +1558,36 @@ occasionally lets both writers keep their file, when they scanned at
 different moments and saw different sets -- two records under one id. The
 symmetric yield stays as the unlocked fallback precisely because refusing to
 write is the right way to fail.
+
+## 2026-12-15 -- the plugin we were testing was not the plugin that was running
+
+The owner asked a practical question: how do you actually run the item 4
+protocol, and should this thread go into Plan Mode so the agent can run it?
+The answer to both was no, but the interesting part was found on the way to
+it. Checking the prerequisite -- which copy of the plugin is installed --
+turned up a copy from 26 November, fourteen commits behind, with none of the
+day's four features in it. `context_cost.py` was not even on disk.
+
+Row 1 of the protocol watches for the provenance line ADR-0072 added. It
+would have reported it missing. That report would have been true of the copy
+observed and false of the copy under test, and it would have been written
+into a record and believed. The same absence is visible at the top of this
+session's own briefing.
+
+Two staleness checks existed and the measurement says why neither spoke. The
+local one fired once on 12 December, announced 0.1.2, and muted itself for a
+week keyed on the version it had announced -- and since 0.2.0 was never
+downloaded, that key could not change until the user had already done the
+thing the notice was asking for. The published-release check, which would
+have seen v0.2.0 the same day, ships only in 0.2.0: the fix was inside the
+version the broken check could not mention.
+
+The skew was never hidden either. The briefing prints the plugin root every
+session, and it read `/0.1.1/scripts` all day, through the work that built
+all four features. Nobody read a path as a version.
+
+Recorded as ADR-0075, and the protocol gained a row 0. The shape is the same
+one ADR-0074 ended on from a different direction: the mute was deliberate,
+added so an upgrade line would not open every session, and it is the mute
+that held this machine on November code through the week the plugin changed
+most.
