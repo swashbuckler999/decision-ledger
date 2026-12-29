@@ -584,9 +584,30 @@ def propose(root):
     return cfg, review
 
 
+USAGE = """\
+usage: scan_project.py [--propose | --survey] [<path>]
+
+  <path>       the project to scan; defaults to the working directory
+  --propose    print a .ledger.json proposal for that one project
+  --survey     scan every CHILD directory of <path> as its own project
+
+This script takes the project as a POSITIONAL path, not --project. Other
+scripts here do take --project, and that inconsistency is what made an
+unrecognised flag worth rejecting rather than silently reading as a path:
+`--survey --project "<root>"` used to die with FileNotFoundError: '--project'.
+See ADR-0085.
+"""
+
+
 def main():
     L.use_utf8_stdout()
     flags = {"--survey", "--propose"}
+    unknown = [a for a in sys.argv[1:] if a.startswith("-") and a not in flags]
+    if unknown:
+        print(f"scan_project.py: unrecognised option {unknown[0]!r}\n",
+              file=sys.stderr)
+        print(USAGE, file=sys.stderr)
+        return 2
     args = [a for a in sys.argv[1:] if a not in flags]
     target = Path(args[0]) if args else Path.cwd()
 

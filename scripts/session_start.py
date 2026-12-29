@@ -580,7 +580,7 @@ def body():
         parts += L.head(state, cap)
         if total > cap:
             cut = {
-                "rel": L.rel_path("briefing", payload),
+                "rel": L.rel_path_or_default("briefing", payload),
                 "total": total,
                 "cap": cap,
                 "first": cap + 1,
@@ -593,13 +593,18 @@ def body():
         parts += [
             "## Current state",
             "",
-            f"No {L.rel_path('briefing', payload)} exists yet. Do not infer the state from the code "
+            f"No {L.rel_path_or_default('briefing', payload)} exists yet. Do not infer the state from the code "
             "and present it as fact -- say it is missing and offer to create it.",
             "",
         ]
 
+    # Named only when it is really there: `rel_path_present` returns None for
+    # both kinds of absence, so the sentence below cannot point at nothing
+    # (ADR-0085). The is_file() check stays because the headings are read from
+    # it; the two agree by construction.
+    constraints_rel = L.rel_path_present("constraints", payload)
     constraints = L.path_for("constraints", payload)
-    if constraints.is_file():
+    if constraints_rel and constraints.is_file():
         # One line per constraint: its heading is written to be self-contained.
         headings = [ln[3:].strip() for ln in L.head(constraints, 300)
                     if ln.startswith("## ")]
@@ -608,7 +613,7 @@ def body():
             parts += [f"- {h}" for h in headings]
             parts += [
                 "",
-                f"Detail in {L.rel_path('constraints', payload)}. Read it before pushing, "
+                f"Detail in {constraints_rel}. Read it before pushing, "
                 "changing the runtime, or assuming a command will work.",
                 "",
             ]
@@ -629,7 +634,7 @@ def body():
             fm = L.frontmatter(p)
             parts.append(f"- **{fm.get('id', p.stem)}** {L.title_of(p)}")
         if len(rej) > MAX_REJECTIONS:
-            parts.append(f"- ...and {len(rej) - MAX_REJECTIONS} more in {L.rel_path('rejections', payload)}/")
+            parts.append(f"- ...and {len(rej) - MAX_REJECTIONS} more in {L.rel_path_or_default('rejections', payload)}/")
         parts += [
             "",
             "Before proposing a library, pattern or approach, check this list. "

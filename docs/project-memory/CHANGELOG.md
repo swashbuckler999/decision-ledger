@@ -240,3 +240,22 @@ carries the reasoning.
   in that sequence and finished in one sitting — a bare tag announces nothing,
   because the update check reads `releases/latest`, not the latest tag
   (ADR-0084).
+- 2026-12-30 **ADR-0085** Establish what exists from the filesystem, never from a note - `docs/project-memory/decisions/ADR-0085-establish-what-exists-from-the-filesystem-never-.md`
+- 2026-12-30 **REJ-0018** Renaming a hand-written index so the generator can run - `docs/project-memory/rejections/REJ-0018-renaming-a-hand-written-index-so-the-generator-c.md`
+
+## 2026-12-30
+
+- `validate_paths.py`: stats every path `.ledger.json` claims and reports it
+  present or absent, and prints `notes` labelled as a comment nothing reads.
+  The survey's first step, before any write (ADR-0085).
+- The takeover establishes what exists from the filesystem and history, never
+  from `notes`, and its additions-only check now covers the whole staged
+  commit rather than the record directories (ADR-0085).
+- `scan_project.py` rejects an unrecognised option with usage instead of
+  reading it as a path; the takeover's own first command is corrected; and a
+  test now runs every command printed in every SKILL.md (ADR-0085).
+- `build_index.py --adopt` takes over a hand-written index, keeping prose
+  above the first table. Renaming it was rejected (REJ-0018).
+- `rel_path` returns nothing rather than the conventional name when a key
+  resolves to nothing; callers ask for `rel_path_or_default` or
+  `rel_path_present` (ADR-0085).

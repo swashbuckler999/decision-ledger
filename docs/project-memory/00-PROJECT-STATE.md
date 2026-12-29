@@ -22,6 +22,15 @@ and have already failed.
 
 ## Current status
 
+**v0.4.1, released 2026-12-30** — four defects found by running 0.4.0's new
+takeover end to end against a real drifted project, one of which overwrote a
+committed append-only file because `.ledger.json`'s `notes` said it did not
+exist (ADR-0085). `validate_paths.py` now stats every configured path before
+any write, the survey is told the notes are not evidence, the additions-only
+check covers the whole commit, `scan_project.py` refuses an unrecognised
+option, and `build_index.py --adopt` is the stated route for a hand-written
+index (REJ-0018).
+
 **v0.4.0, released 2026-12-29** — the compaction brief that points instead
 of restating and now computes the linkage manifest (ADR-0077, ADR-0079), the
 routing conflict that let a correctly adopted ledger go quiet for three weeks
@@ -31,9 +40,9 @@ files it did not create (ADR-0080), the `paths:` field the manifest matches on
 (ADR-0082). Released as `v0.4.0` -- tag, release object and `main` in
 agreement, which is what this project now means by released (ADR-0084).
 
-The ledger's own records carry `paths:` only for the ten written in this
-release. Every earlier record declares nothing and is matched weakly, by
-design -- filling them in is a takeover run, and this project has not had
+The ledger's own records carry `paths:` only for the twelve written across
+0.4.0 and 0.4.1. Every earlier record declares nothing and is matched weakly,
+by design -- filling them in is a takeover run, and this project has not had
 one.
 
 **v0.3.0, released 2026-12-15** — the token budget, the provenance line,
@@ -50,7 +59,7 @@ accurate in November and too modest by December.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 724 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 754 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -167,7 +176,7 @@ accurate in November and too modest by December.
   brief asked for reasoning to be kept in full with no time bound and no
   exemption for what the ledger already held, so each summary restated the
   records and inherited the last one's lists. The damage scaled with the habit
-  the plugin exists to encourage. Fixed in 0.4.0 (ADR-0077); **the field
+  the plugin exists to encourage. Fixed in 0.4.1 (ADR-0077); **the field
   measurement that would prove it -- two compactions, second summary no larger
   than the first -- has not been run**
 - Published — **yes**, https://github.com/swashbuckler999/decision-ledger (public)
@@ -203,7 +212,7 @@ the user's own words.
    `paths:`.** The review's bar is an order of magnitude on "which decisions
    govern this file and what do they require", on a project with 20+ records.
    Half of that answer needs the `summary:` field, which is held back.
-3. **Measure two compactions against 0.4.0 on a second project -- met once
+3. **Measure two compactions against 0.4.1 on a second project -- met once
    here, not settled (ADR-0083).** The ADR-0077 fix is judged by one thing: run a project to two
    compactions and measure both summaries from the transcript. It holds only
    if the second is not larger than the first. Under 0.3.0 it reliably was.
@@ -221,7 +230,7 @@ the user's own words.
    three consecutive summaries of 169,400, 162,134 and 73,374 characters,
    against 56,955 characters of total tool output for the whole session --
    summaries several times the size of everything the tools had returned,
-   which is the leak in one number. The order is: install 0.4.0 there, let it
+   which is the leak in one number. The order is: install 0.4.1 there, let it
    compact, measure the next summary against those. Write the result into a
    dated record **either way** -- a summary that does not shrink is the result
    most worth recording, and the one a later session will otherwise spend a

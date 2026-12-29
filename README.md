@@ -8,11 +8,11 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.4.0-d97757?style=for-the-badge&labelColor=1c1917)](https://github.com/swashbuckler999/decision-ledger/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.4.1-d97757?style=for-the-badge&labelColor=1c1917)](https://github.com/swashbuckler999/decision-ledger/releases/latest)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-2.1+-d97757?style=for-the-badge&labelColor=1c1917)](https://claude.com/claude-code)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&labelColor=1c1917&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-16a34a?style=for-the-badge&labelColor=1c1917)](#requirements)
-[![Checks](https://img.shields.io/badge/checks-724_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
+[![Checks](https://img.shields.io/badge/checks-754_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
 [![Corpus](https://img.shields.io/badge/designed_against-82_real_projects-6e5494?style=for-the-badge&labelColor=1c1917)](docs/corpus-survey.md)
 [![License](https://img.shields.io/badge/license-MIT-57534e?style=for-the-badge&labelColor=1c1917)](LICENSE)
 
@@ -668,7 +668,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**724 checks**, dependency-free. Each one drives a hook with the JSON payload
+**754 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -725,9 +725,9 @@ built and thrown away.
 
 ### Current status
 
-> **v0.4.0 — early, and specific about why.**
+> **v0.4.1 — early, and specific about why.**
 >
-> **Covered:** 724 unit checks and a 25-check session replay. Read-only passes
+> **Covered:** 754 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all six skills invoked —
@@ -756,9 +756,10 @@ built and thrown away.
 > The damage scaled with the habit the plugin exists to encourage: the more
 > diligently a project recorded, the larger its summaries grew. Fixed in
 > 0.4.0 — the brief now cites records by id and carries only what is not yet
-> on disk (ADR-0077). **The fix is not yet verified in the field**: that needs
-> a project run to two compactions with both summaries measured, and the test
-> is that the second is not larger than the first.
+> on disk (ADR-0077). **Measured once, on one project**: the two consecutive
+> compactions of the session that built it fell from 30,991 to 28,699
+> characters, where the old behaviour reliably grew (ADR-0083). One pair is
+> not a proof; a second project is still the test worth running.
 >
 > **Before that, a defect in how this project ships itself.** For four
 > days the version label stayed at 0.2.0 while four behaviours landed, so
@@ -822,7 +823,7 @@ built and thrown away.
 
 <div align="center">
 
-**v0.4.0** — [what changed](docs/RELEASES.md) · [all releases](https://github.com/swashbuckler999/decision-ledger/releases)
+**v0.4.1** — [what changed](docs/RELEASES.md) · [all releases](https://github.com/swashbuckler999/decision-ledger/releases)
 
 Upgrade with `claude plugin marketplace update sayan-skills` then
 `claude plugin update decision-ledger@sayan-skills`. The version moves

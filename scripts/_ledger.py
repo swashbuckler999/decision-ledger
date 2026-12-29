@@ -600,12 +600,43 @@ def rel_path(key, payload=None):
     actually keeps. Printing the default name at a project that adopted
     `STATUS.md` sends the reader to a file that does not exist, which is the
     adoption promise broken in the one place the user reads.
+
+    Returns **None** when the path cannot be resolved at all. It used to
+    return `DEFAULTS[key]` there, which is the one thing this docstring
+    forbids: a key that resolves to nothing is not a key nobody configured,
+    it is a project with no such store, and printing the default name invents
+    a pointer. A caller that genuinely wants the conventional name -- because
+    it is telling the user where to *write* something, not where to read --
+    asks for it with `rel_path_or_default`. See ADR-0085.
     """
     root = project_dir(payload)
     try:
         return path_for(key, payload).relative_to(root).as_posix()
     except Exception:
-        return DEFAULTS[key]
+        return None
+
+
+def rel_path_or_default(key, payload=None):
+    """The configured relative path, or the conventional one if it cannot
+    resolve. For naming a file to WRITE: a destination that does not exist yet
+    is normal, and the conventional name is the right thing to suggest."""
+    return rel_path(key, payload) or DEFAULTS[key]
+
+
+def rel_path_present(key, payload=None):
+    """The configured relative path, but only if something is actually there.
+
+    For naming a file to READ. A hook line that says "detail in X" must be
+    silent when X is absent, in both the cases that produce an absent X: no
+    such key configured, and a key whose path is not on disk. See ADR-0085.
+    """
+    rel = rel_path(key, payload)
+    if rel is None:
+        return None
+    try:
+        return rel if path_for(key, payload).exists() else None
+    except Exception:
+        return None
 
 
 def is_adopted(key, payload=None):

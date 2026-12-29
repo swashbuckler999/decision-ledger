@@ -65,8 +65,19 @@ Read, write nothing:
 
 - `.ledger.json` -- which paths it claims, what it marks `adopted`,
   `backfilled`, `frozen`, and what `structure` it records (absent means 1).
-- `scan_project.py --survey --project "<root>"` -- what the project actually
-  keeps and where.
+
+  **Its `notes` field is a human comment. No runtime code reads it, nothing
+  validates it, and it may be months stale.** Never establish what exists from
+  `notes`. Establish it from the filesystem and from history -- `ls`, and
+  `git log --oneline -- <path>` -- every time. A run that trusted a note
+  saying a file did not exist overwrote a committed, append-only file that
+  did (ADR-0085).
+- `validate_paths.py --project "<root>"` -- **first**, before anything else:
+  every path `.ledger.json` claims, reported present or absent. A configured
+  path that is not there is drift, and a path that is there when the notes say
+  it is not is worse (ADR-0085).
+- `scan_project.py "<root>"` -- what the project actually keeps and where. The
+  path is positional; this script takes no `--project`.
 - Every `CLAUDE.md` and `AGENTS.md`, nested ones included -- the routing that
   outranks the config on every turn.
 - The records already in the ledger: how many, and the newest one's date.
@@ -148,10 +159,24 @@ In this order:
 2. Move whole files. Verify each move preserved bytes.
 3. Apply the approved instruction-file edits.
 4. Write the drift record and any approved backfill records.
-5. Rebuild the index: `build_index.py --project "<root>"`.
+5. Rebuild the index: `build_index.py --project "<root>"`. If the project
+   keeps a hand-written `INDEX.md`, the script refuses it, correctly -- it
+   never overwrites a file it did not generate. **The route is
+   `build_index.py --adopt --project "<root>"`**, which keeps any prose above
+   the first table, replaces the hand-maintained tables with generated ones,
+   and writes the marker so later rebuilds are ordinary. Do not rename or move
+   the old index: it is not a dated entry, it is a derived view, and renaming
+   it would leave the project with two maps (ADR-0085).
 6. Refresh the briefing -- the state file -- to say what is now true.
-7. Check: `git diff --cached` shows no dated entry whose text changed. If one
-   did, unstage everything and stop.
+7. Check the **whole staged commit**, not just the record directories:
+   `git diff --cached --numstat` and confirm every ledger-owned file shows
+   `0` deletions. A file at a configured path outside
+   `decisions/`, `rejections/` and `change-requests/` -- the briefing, the
+   changelog, the constraints file -- is ledger-owned too, and a check
+   filtered to the record folders passes while such a file is being
+   overwritten. That is exactly how a committed append-only file was lost
+   (ADR-0085). Any deletion in any ledger-owned file: unstage everything and
+   stop.
 8. One commit. Say the sha, and say `git revert <sha>` undoes the whole run.
 
 Then start a fresh session and confirm the briefing says **nothing** about

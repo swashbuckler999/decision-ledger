@@ -45,6 +45,83 @@ Three ways, in increasing order of effort:
 
 ---
 
+## 0.4.1
+
+**Four defects found by running the new takeover against a real drifted
+project, one of which cost a file.**
+
+### A note is not evidence
+
+`.ledger.json` has a `notes` field: free text, written by whoever adopted the
+ledger, validated by nothing and **read by no runtime code**. A takeover
+survey trusted a note saying a file did not exist. It did — committed five
+weeks earlier, declaring itself append-only — and the run wrote over it.
+
+The additions-only verification passed at that same moment, correctly, across
+all 25 records, because it was filtered to the record directories and the
+overwritten file sat at the configured `constraints` path, outside the filter.
+The guarantee was verified and broken in one commit.
+
+Three changes, each useful on its own:
+
+- **`validate_paths.py`** stats every path the config claims and reports it
+  present, absent, or the wrong kind of thing — and prints `notes` underneath,
+  labelled as a comment that nothing reads or checks. It runs as the survey's
+  first step, before any write, and it never creates what it expected to find.
+- **The survey establishes what exists from `ls` and `git log`, never from
+  `notes`.** Written into the skill in as many words.
+- **The additions-only check covers the whole staged commit.** Any deletion in
+  any ledger-owned file — the briefing, the changelog, the constraints file —
+  stops the run.
+
+### The takeover's first documented command could not run
+
+`scan_project.py --survey --project "<root>"`. That script takes its project
+as a positional path and recognised exactly two flags, so `--project` became
+the path and the run died with `FileNotFoundError: '--project'` at step one.
+
+Fixed, and the class closed with it: the script now **rejects an unrecognised
+option** with a usage message instead of treating it as a path, and a new test
+extracts every command printed in every SKILL.md and runs it against a fixture.
+A documented command that the script refuses is now a test failure rather than
+something you find by running it.
+
+### The index step had no route
+
+`build_index.py` refuses to overwrite an `INDEX.md` without its generator
+marker — right, and the project it fires on is exactly the one a takeover is
+for. The advice on offer was "move or rename it first", which contradicts the
+rule that a superseded file is kept.
+
+**`build_index.py --adopt`** is the route: it keeps any prose above the first
+table, replaces the hand-maintained tables, and writes the marker so later
+rebuilds are ordinary. The guard is unchanged for every other caller. Renaming
+was rejected — it leaves a project with two maps and the stale one has the
+familiar name.
+
+### A path is named only when it is there
+
+`rel_path` returned the conventional filename when a key resolved to nothing,
+which invents a pointer. It now returns nothing, and callers say which they
+want: `rel_path_or_default` to name a file to **write**, `rel_path_present` to
+name one to **read**.
+
+The symptom reported alongside this — a briefing telling every session to read
+a constraints file the project did not have — **did not reproduce**: tested
+with no key, with a key pointing at a missing file, and with an adopted file
+under another name, the briefing named a constraints file only when one
+existed. That guard has been in place all along. The likely cause of the
+observed symptom is the overwrite above: the file existed, which is why it
+could be overwritten.
+
+### Still true after the change
+
+Re-verified, not assumed: the drift diagnosis still names the conflicting
+instruction file, the staleness and structure signals still fire, a takeover's
+commit still shows zero deletions across the whole commit, a fresh briefing
+after the run is silent on all three signals, and `paths:` still matches
+exactly.
+
 ## 0.4.0
 
 **Three defects, one of them silent for three weeks, and the first

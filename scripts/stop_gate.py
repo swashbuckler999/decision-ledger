@@ -175,7 +175,7 @@ def briefing_length_warning(cwd, payload):
     if already_reported(cwd, "last-overlong", str(total), payload):
         return None
     return OVERLONG_MESSAGE.format(
-        rel=L.rel_path("briefing", payload), total=total, cap=cap,
+        rel=L.rel_path_or_default("briefing", payload), total=total, cap=cap,
         missing=total - cap)
 
 
@@ -298,7 +298,7 @@ def briefing_growth_warning(cwd, payload):
     if runs < GROWTH_SESSIONS:
         return None
     return GROWTH_MESSAGE.format(
-        rel=L.rel_path("briefing", payload), runs=runs)
+        rel=L.rel_path_or_default("briefing", payload), runs=runs)
 
 
 SECRET_MESSAGE = """\
@@ -443,11 +443,11 @@ def orphan_warning(cwd, payload):
     listing = "\n".join(f"  {line}" for line in orphans[:15])
     if len(orphans) > 15:
         listing += f"\n  ...and {len(orphans) - 15} more"
-    return ORPHAN_MESSAGE.format(state=L.rel_path("briefing", payload),
+    return ORPHAN_MESSAGE.format(state=L.rel_path_or_default("briefing", payload),
                                  orphans=listing,
                                  recovery=IN_GIT if L.is_git_repo(cwd) else NO_GIT,
-                                 constraints=L.rel_path("constraints", payload),
-                                 journey=L.rel_path("journey", payload))
+                                 constraints=L.rel_path_or_default("constraints", payload),
+                                 journey=L.rel_path_or_default("journey", payload))
 
 
 FROZEN_MESSAGE = """\
@@ -485,8 +485,8 @@ def frozen_warning(cwd, files, payload):
         return None
     return FROZEN_MESSAGE.format(
         files="\n".join(f"  {f}" for f in hit[:10]),
-        changelog=L.rel_path("changelog", payload),
-        journey=L.rel_path("journey", payload))
+        changelog=L.rel_path_or_default("changelog", payload),
+        journey=L.rel_path_or_default("journey", payload))
 
 
 ROUTING_MESSAGE = """\

@@ -232,22 +232,22 @@ def main():
         return 1 if broken else 0
 
     if not quiet:
-        print(f"{len(orphans)} line(s) removed from {L.rel_path("briefing")} with no copy "
+        print(f"{len(orphans)} line(s) removed from {L.rel_path_or_default("briefing")} with no copy "
               "elsewhere in the ledger:\n")
         for line in orphans:
             print(f"  {line}")
         print("\nIf any of that still matters, write it somewhere append-only "
               "before it is lost:")
-        print(f"  a constraint or access rule -> {L.rel_path("constraints")}")
+        print(f"  a constraint or access rule -> {L.rel_path_or_default("constraints")}")
         print("  a decision, rejection or scope change -> a numbered record")
-        print(f"  narrative, or an open question worth keeping -> {L.rel_path("journey")}")
+        print(f"  narrative, or an open question worth keeping -> {L.rel_path_or_default("journey")}")
         # Only say this where it is true. In a project without git there is no
         # previous version and telling the user there is would be the worst
         # possible wrong answer: this is the one file that can lose content and
         # the one environment with nothing to get it back from.
         if L.is_git_repo(L.project_dir()):
             print("\nThe previous version is still in git: "
-                  f'git show HEAD:{L.rel_path("briefing")}')
+                  f'git show HEAD:{L.rel_path_or_default("briefing")}')
         else:
             print("\nThis project has no git history, so there is no previous "
                   "version to recover from. If the line matters, it has to be "

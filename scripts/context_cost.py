@@ -38,7 +38,7 @@ def breakdown(payload=None):
     state = L.path_for("briefing", payload)
     if state.is_file():
         text = read(state)
-        rows.append((L.rel_path("briefing", payload), L.estimate_tokens(text),
+        rows.append((L.rel_path_or_default("briefing", payload), L.estimate_tokens(text),
                      f"{L.count_lines(state)} lines, injected whole unless "
                      f"state_max_lines is set"))
 

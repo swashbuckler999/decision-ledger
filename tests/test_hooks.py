@@ -4845,6 +4845,240 @@ def test_the_manifest_cap_says_what_it_hid():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_a_hook_never_names_a_file_that_is_not_there():
+    """D1: `rel_path` used to answer with the conventional name when a key
+    resolved to nothing, which points a reader at a file this project does not
+    have. See ADR-0085."""
+    print("\nA hook never names a file that is not there")
+    sys.path.insert(0, str(SCRIPTS))
+    import _ledger as Lmod
+
+    d = make_repo()
+    try:
+        # make_repo ships a CONSTRAINTS.md; the absent case is the point here.
+        (d / "docs" / "project-memory" / "CONSTRAINTS.md").unlink()
+        pl = {"cwd": str(d)}
+        check("rel_path_present is None when the file is absent",
+              Lmod.rel_path_present("constraints", pl) is None,
+              str(Lmod.rel_path_present("constraints", pl)))
+        check("but the write-destination name is still offered",
+              Lmod.rel_path_or_default("constraints", pl).endswith("CONSTRAINTS.md"),
+              str(Lmod.rel_path_or_default("constraints", pl)))
+
+        # No constraints key at all.
+        (d / ".ledger.json").write_text('{"version": 1, "structure": 2}\n',
+                                        encoding="utf-8")
+        out, _e, _r = run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+        check("no sentence names a constraints file when none is configured",
+              "CONSTRAINTS.md" not in out, out[-300:])
+
+        # Configured, but the path is not on disk.
+        (d / ".ledger.json").write_text(
+            '{"version": 1, "structure": 2, "paths": {"constraints": "docs/RULES.md"}}\n',
+            encoding="utf-8")
+        out, _e, _r = run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+        check("nor when the configured path does not exist",
+              "RULES.md" not in out and "CONSTRAINTS.md" not in out, out[-300:])
+
+        # Present under an adopted name: it must be named, and named correctly.
+        (d / "docs").mkdir(exist_ok=True)
+        (d / "docs" / "RULES.md").write_text(
+            "# Rules\n\n## Never push on a Friday\n\nbecause.\n", encoding="utf-8")
+        out, _e, _r = run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+        check("an adopted constraints file is named by its real path",
+              "docs/RULES.md" in out and "CONSTRAINTS.md" not in out, out[-400:])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_an_unrecognised_flag_is_refused_not_read_as_a_path():
+    """D2: `--project` was not in the flag set, so it became the positional
+    path and the run died with FileNotFoundError. See ADR-0085."""
+    print("\nAn unrecognised flag is refused, not read as a path")
+    d = make_repo()
+    try:
+        r = subprocess.run(
+            [sys.executable, str(SCRIPTS / "scan_project.py"),
+             "--survey", "--project", str(d)],
+            capture_output=True, text=True, timeout=60)
+        err = (r.stderr or "") + (r.stdout or "")
+        # Not the word -- the usage text quotes it deliberately -- but a real
+        # unhandled traceback, which is what the defect produced.
+        check("it does not crash with a path error",
+              "Traceback (most recent call last)" not in err, err[:300])
+        check("it exits with a usage code", r.returncode == 2, str(r.returncode))
+        check("it names the offending option", "--project" in err, err[:300])
+        check("and prints usage", "usage: scan_project.py" in err, err[:300])
+        check("the documented bare form still works",
+              subprocess.run([sys.executable, str(SCRIPTS / "scan_project.py"),
+                              str(d)], capture_output=True, text=True,
+                             timeout=60).returncode == 0, "bare form failed")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_every_command_printed_in_a_skill_can_actually_run():
+    """D2's class, not its instance: a command documented in a SKILL.md that
+    the script rejects is invisible until somebody runs it. See ADR-0085."""
+    print("\nEvery command printed in a skill can actually run")
+    import re as _re
+    d = make_repo()
+    try:
+        commit_all(d)
+        bad = []
+        pattern = _re.compile(r"`([a-z_]+\.py)([^`]*)`")
+        for skill in sorted((ROOT / "skills").glob("*/SKILL.md")):
+            text = skill.read_text(encoding="utf-8")
+            for script, rest in pattern.findall(text):
+                path = SCRIPTS / script
+                if not path.is_file():
+                    bad.append(f"{skill.parent.name}: no such script {script}")
+                    continue
+                # Only the flags are checkable without running the real work;
+                # placeholders like "<root>" are substituted with the fixture.
+                args = []
+                for tok in rest.split():
+                    tok = tok.strip('"')
+                    if tok.startswith("<") or tok.startswith("$"):
+                        args.append(str(d))
+                    elif tok.startswith("-"):
+                        args.append(tok)
+                # Only scripts that call take_project_flag understand
+                # --project; handing it to one that does not is the very
+                # mistake under test.
+                src = path.read_text(encoding="utf-8")
+                takes_project = "take_project_flag" in src
+                argv = [sys.executable, str(path), *args]
+                if takes_project and "--project" not in args:
+                    argv += ["--project", str(d)]
+                r = subprocess.run(argv, capture_output=True, text=True,
+                                   timeout=90, cwd=str(d))
+                blob = (r.stderr or "") + (r.stdout or "")
+                if "unrecognised option" in blob or "FileNotFoundError" in blob \
+                        or "usage:" in blob and r.returncode == 2:
+                    bad.append(f"{skill.parent.name}: `{script}{rest}` -> "
+                               f"{blob.strip().splitlines()[0][:80]}")
+        check("no SKILL.md documents a command its script refuses",
+              not bad, "; ".join(bad[:4]))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_takeover_can_adopt_a_hand_written_index():
+    """D3: the guard against overwriting an unmarked INDEX.md is correct, and
+    the project it fires on is exactly the one a takeover is for. The route is
+    --adopt, not a rename. See ADR-0085."""
+    print("\nThe takeover can adopt a hand-written index")
+    d = make_repo()
+    try:
+        recs = d / "docs" / "project-memory" / "decisions"
+        (recs / "ADR-0001-x.md").write_text(
+            "---\nid: ADR-0001\ntype: decision\ntitle: A choice\n"
+            f"date: {time.strftime('%Y-%m-%d')}\nstatus: accepted\n---\n\n"
+            "# ADR-0001\n", encoding="utf-8")
+        idx = d / "docs" / "project-memory" / "INDEX.md"
+        idx.write_text("# Our index\n\nKept by hand since March.\n\n"
+                       "## Decisions\n\n- ADR-0001 something stale\n",
+                       encoding="utf-8")
+        before = idx.read_text(encoding="utf-8")
+
+        r = subprocess.run([sys.executable, str(SCRIPTS / "build_index.py"),
+                            "--project", str(d)],
+                           capture_output=True, text=True, timeout=60)
+        check("it still refuses an unmarked index by default", r.returncode == 1,
+              str(r.returncode))
+        check("and does not touch it", idx.read_text(encoding="utf-8") == before,
+              "file changed")
+        check("the refusal names the route, not a rename",
+              "--adopt" in r.stderr and "rename" not in r.stderr.lower(),
+              r.stderr[:200])
+
+        r2 = subprocess.run([sys.executable, str(SCRIPTS / "build_index.py"),
+                             "--adopt", "--project", str(d)],
+                            capture_output=True, text=True, timeout=60)
+        after = idx.read_text(encoding="utf-8")
+        check("--adopt succeeds", r2.returncode == 0, r2.stderr[:200])
+        check("it keeps the prose a person wrote",
+              "Kept by hand since March." in after, after[:300])
+        check("it drops the stale hand-made table",
+              "something stale" not in after, after[:300])
+        check("it writes the marker so later rebuilds are ordinary",
+              "build_index.py" in after, after[:200])
+
+        r3 = subprocess.run([sys.executable, str(SCRIPTS / "build_index.py"),
+                             "--project", str(d)],
+                            capture_output=True, text=True, timeout=60)
+        check("and the next rebuild needs no flag", r3.returncode == 0,
+              r3.stderr[:200])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_validate_contradicts_the_notes_from_the_filesystem():
+    """D4: `notes` is free text that no runtime code reads. A run trusted one
+    saying a file did not exist and overwrote a committed append-only file.
+    See ADR-0085."""
+    print("\nValidate contradicts the notes from the filesystem")
+    d = make_repo()
+    try:
+        cons = d / "docs" / "project-memory" / "CONSTRAINTS.md"
+        cons.write_text("# Constraints\n\n## Append only\n\nSince October.\n",
+                        encoding="utf-8")
+        (d / ".ledger.json").write_text(json.dumps({
+            "version": 1, "structure": 2,
+            "notes": "This project has no constraints file.",
+        }) + "\n", encoding="utf-8")
+        commit_all(d)
+
+        r = subprocess.run([sys.executable, str(SCRIPTS / "validate_paths.py"),
+                            "--project", str(d)],
+                           capture_output=True, text=True, timeout=60)
+        out = r.stdout
+        check("it reports the file as present",
+              "CONSTRAINTS.md" in out and "present" in out, out[:400])
+        check("it shows the note that says otherwise",
+              "no constraints file" in out, out[-400:])
+        check("and says nothing reads or checks it",
+              "nothing in this plugin reads or checks it" in out, out[-400:])
+        check("the file itself is untouched",
+              "Since October." in cons.read_text(encoding="utf-8"), "changed")
+
+        miss = d / "docs" / "project-memory" / "JOURNEY.md"
+        if miss.exists():
+            miss.unlink()
+        r2 = subprocess.run([sys.executable, str(SCRIPTS / "validate_paths.py"),
+                             "--project", str(d)],
+                            capture_output=True, text=True, timeout=60)
+        check("an absent configured path is flagged",
+              "journey" in r2.stdout and "absent" in r2.stdout, r2.stdout[:400])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_takeover_checks_the_whole_commit_for_deletions():
+    """D4's third part: the additions-only check was filtered to the record
+    directories, so a ledger-owned file outside them was overwritten while the
+    check passed. See ADR-0085."""
+    print("\nThe takeover checks the whole commit for deletions")
+    skill = (ROOT / "skills" / "ledger-takeover" / "SKILL.md").read_text(
+        encoding="utf-8")
+    check("the verification covers the whole staged commit",
+          "whole** staged commit" in skill or "whole staged commit" in skill,
+          "not stated")
+    check("it says a file outside the record folders is ledger-owned too",
+          "ledger-owned" in skill, "not stated")
+    check("the survey is told the notes are not evidence",
+          "Never establish what exists from" in skill, "not stated")
+    check("and told to use the filesystem and history instead",
+          "git log --oneline --" in skill and "`ls`" in skill, "not stated")
+    check("validate_paths runs first",
+          skill.index("validate_paths.py") < skill.index("scan_project.py"),
+          "ordered wrongly")
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -4898,6 +5132,12 @@ def main():
               test_every_record_template_carries_paths,
               test_a_mistyped_glob_cannot_produce_silence,
               test_the_manifest_cap_says_what_it_hid,
+              test_a_hook_never_names_a_file_that_is_not_there,
+              test_an_unrecognised_flag_is_refused_not_read_as_a_path,
+              test_every_command_printed_in_a_skill_can_actually_run,
+              test_the_takeover_can_adopt_a_hand_written_index,
+              test_validate_contradicts_the_notes_from_the_filesystem,
+              test_the_takeover_checks_the_whole_commit_for_deletions,
               test_a_record_without_a_status_is_not_a_decision_in_force,
               test_a_record_title_is_a_single_line,
               test_a_briefing_that_only_grows_is_reported,
