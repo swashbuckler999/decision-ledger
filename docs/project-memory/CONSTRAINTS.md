@@ -261,3 +261,17 @@ unauthenticated 60-per-hour IP limit simply hears nothing. Observed while
 verifying this: repeated probing from one address returned
 `403 rate limit exceeded`, and the check failed with no output, exactly as
 specified.
+
+### Addendum: the test has already been failed once
+
+Within an hour of ADR-0084 recording the test — *can a user have obtained this
+label?* — the `v0.4.0` tag was moved a second time, to carry a docs-only
+commit, while the release object existed and `releases/latest` had been
+serving v0.4.0 for about forty minutes. The answer to the test was **yes**,
+so the move was wrong, and the tag was restored to the announced commit
+(`d47c0a4`).
+
+The lesson is narrower and more useful than the rule: the rule was not
+forgotten, it was **not consulted**, because moving the tag had become a
+habit from twenty minutes earlier. A docs-only commit needs no tag move at
+all — `main` carries it to users by itself.
