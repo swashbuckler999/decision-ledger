@@ -516,10 +516,17 @@ This ledger is arranged for structure version {have}; the installed plugin
 expects {want}. Nothing has been changed and nothing is blocked -- an update
 never restructures a project on its own, and a hook cannot ask you a question.
 
+Everything here keeps working meanwhile: every record is read, the briefing
+is built, and nothing is lost. What is missing is only what the newer version
+added -- from version 2, records declare the `paths:` they govern, and the
+ones already here declare nothing, so the compaction manifest falls back to
+matching them on their text and marks those matches as weak.
+
 To bring it across, run the `ledger-takeover` skill. It surveys what is here,
 shows a plan, asks only what the files cannot settle, and makes the whole
-change as one revertible commit. On a ledger that needs nothing it writes
-nothing and says so.
+change as one revertible commit -- including filling in `paths:`, which is a
+frontmatter line per record and no change to any entry. On a ledger that
+needs nothing it writes nothing and says so.
 """
 
 

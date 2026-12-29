@@ -47,7 +47,8 @@ Three ways, in increasing order of effort:
 
 ## 0.4.0
 
-**Three defects, one of them silent for three weeks.**
+**Three defects, one of them silent for three weeks, and the first
+measurement of the one that mattered most.**
 
 ### Adoption closed a store it could not redirect
 
@@ -223,6 +224,49 @@ paths: [scripts/**, docs/schema.md]
 
 See [ADR-0081](project-memory/decisions/ADR-0081-records-declare-the-paths-they-govern.md).
 
+### A mistyped glob cannot produce silence
+
+Matching a record's declared `paths:` exactly is right for a correctly
+declared record and a silent failure for a mis-declared one: a record
+declaring one subtree, whose body names a file in another, would be dropped
+where the weaker text matching would have found it. A glob list is hand-typed,
+so the new field was at its worst on the records most likely to be wrong.
+
+Where a record's declared scope excludes every file in flight **but its own
+text names one of them**, the manifest now reports the disagreement:
+
+```
+  possibly mis-declared, and excluded only by its own `paths:`: ADR-0002
+```
+
+It is not promoted into the list — a record saying it does not govern a file
+is not evidence that it does — and it is said even when nothing else matched
+at all, which is the case where silence would be a confident lie.
+
+The cap now states its ordering and prints what it hid: declared scopes first,
+then the most specific scope, then newest, and `showing 12 of 20` rather than
+trailing off. A silent truncation inside a mechanism built to stop things
+being lost is the wrong failure mode.
+
+See [ADR-0082](project-memory/decisions/ADR-0082-a-mistyped-glob-must-not-be-able-to-produce-sile.md)
+and [REJ-0017](project-memory/rejections/REJ-0017-falling-back-to-text-matching-for-a-record-its-o.md).
+
+### The first measurement, not just the claim
+
+The brief fix is judged by one thing: run a project to two compactions and
+measure both summaries from the transcript. It holds only if the second is not
+larger than the first.
+
+The hooks in the development checkout load from that checkout, so the session
+that built the fix was the first session running it. Measured from its own
+transcript: **20,602 characters before the fix, then 30,991 and 28,699 across
+the two compactions after it.** The second of the consecutive pair is not
+larger than the first — a fall of 7.4%, where the old behaviour reliably grew.
+
+Recorded as met once rather than settled: one pair, one project, a small
+margin, and a project whose subject matter is the brief itself.
+See [ADR-0083](project-memory/decisions/ADR-0083-the-first-measured-compactions-under-the-new-bri.md).
+
 ### What is not yet proven
 
 Two things in this release are shipped on their design rather than on
@@ -232,13 +276,13 @@ evidence, and both are named here rather than left to be discovered:
   says. The bar is two compactions in a real project with both summaries
   measured from the transcript, the second no larger than the first. That
   measurement has not been made against this version.
-- **Whether a summary actually stops growing.** The fix is judged by running
-  a project to two compactions and measuring both summaries from the
-  transcript; it holds only if the second is not larger than the first. The
-  measured baseline to beat, from a session under 0.3.0: three consecutive
-  summaries of 169,400, 162,134 and 73,374 characters, against 56,955
-  characters of total tool output for the entire session. The result gets a
-  dated record whichever way it goes.
+- **Whether a summary stops growing on a project other than this one.**
+  Measured once here and it passed, by 7.4% (ADR-0083). The baseline still
+  worth beating, from a session under 0.3.0 on a much larger project: three
+  consecutive summaries of 169,400, 162,134 and 73,374 characters, against
+  56,955 characters of total tool output for the entire session. The result
+  gets a dated record whichever way it goes — a summary that does not shrink
+  is the result most worth recording.
 - **Whether `paths:` makes consulting a mature ledger cheaper.** The target
   is an order-of-magnitude cut in the tokens needed to answer "which decisions
   govern this file, and what do they require", measured on a project with 20

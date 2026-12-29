@@ -22,15 +22,15 @@ and have already failed.
 
 ## Current status
 
-**v0.4.0, built and not released** — the compaction brief that points instead
+**v0.4.0, released 2026-12-29** — the compaction brief that points instead
 of restating and now computes the linkage manifest (ADR-0077, ADR-0079), the
 routing conflict that let a correctly adopted ledger go quiet for three weeks
 (ADR-0078), `ledger-takeover`, which is the first operation here that modifies
-files it did not create (ADR-0080), and the `paths:` field the manifest
-matches on (ADR-0081). Held at the owner's instruction: not pushed, not
-tagged, not published.
+files it did not create (ADR-0080), the `paths:` field the manifest matches on
+(ADR-0081), and the rule that a mistyped glob cannot produce silence
+(ADR-0082). Tagged `v0.4.0` at 06413cb.
 
-The ledger's own records carry `paths:` only for the eight written in this
+The ledger's own records carry `paths:` only for the ten written in this
 release. Every earlier record declares nothing and is matched weakly, by
 design -- filling them in is a takeover run, and this project has not had
 one.
@@ -273,8 +273,9 @@ the user's own words.
   open: it needs a second user to exist before it is worth building.
 
 - The decisions-in-force list is injected whole, one line per accepted
-  decision, and grows monotonically: ~1,250 tokens for 67 records today
-  against a ~4,800-token total (ADR-0071 measured it). Every way of reducing
+  decision, and grows monotonically: ADR-0071 measured ~1,250 tokens for 67
+  records against a ~4,800-token total, and there are 80 accepted decisions
+  today. Every way of reducing
   it trades against ADR-0002's cold-start guarantee, since a decision not
   injected is one the arriving agent does not know exists. Not yet decided;
   `docs/ROADMAP.md` item 6.

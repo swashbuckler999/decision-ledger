@@ -1591,3 +1591,25 @@ one ADR-0074 ended on from a different direction: the mute was deliberate,
 added so an upgrade line would not open every session, and it is the mute
 that held this machine on November code through the week the plugin changed
 most.
+
+### 2026-12-29 — held, reviewed, then released the same day
+
+0.4.0 was finished and deliberately **not** released: "After finishing do not
+release the version yet." It sat as local commits through a pre-release
+review that found one blocker (exact `paths:` matching could silently lose a
+record that text matching would have found), two smaller faults and one
+bookkeeping error. All four were fixed while nothing was published — which is
+the whole value of holding a tag.
+
+Two things came out of that window that would not have come out of a release:
+
+- The field test was not unprovable after all. It had been carried as "cannot
+  be run from inside this session"; in fact the hooks here load from this
+  checkout, so the session building the fix was the first session running it,
+  and the measurement was in its own transcript all along (ADR-0083).
+- The `paths:` field moved from the 0.5.0 enhancement set into 0.4.0
+  mid-implementation, because the linkage manifest shipped in the same release
+  depended on it. That is why the manifest has two matching strategies, the
+  weaker one a compatibility shim rather than a design (ADR-0081).
+
+Released and tagged `v0.4.0` at 06413cb once the review items were closed.

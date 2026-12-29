@@ -19,6 +19,13 @@ installs current. Items 4 and 6 remain, and item 4 now opens with a row 0
 that records the running commit.
 
 
+**v0.4.0, released 2026-12-29,** shipped none of the items below. Its three
+defects and its one new capability came from external audit reports written
+against 0.3.0, not from this roadmap: the adoption routing conflict, the
+compaction context leak, `ledger-takeover`, the `paths:` field and the
+manifest built on it (ADR-0077 to ADR-0083). Items 4 and 6 are still open and
+are still the next things here.
+
 **Phase 0 closed on 2026-12-15.** Both reproduced findings are fixed with a
 regression test each, PreCompact scope is settled, and the suite is 602 checks
 (ADR-0069). Nothing in either review's P0 remains open.

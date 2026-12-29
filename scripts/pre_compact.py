@@ -207,7 +207,8 @@ def linkage_manifest(payload, files):
         out = ["Records in force for the work in flight:"] + lines
         if weak and room > 0:
             out.append("  ? = this record declares no `paths:`, so it was matched "
-                       "on its text; treat it as a lead, not a fact")
+                       "on its text; treat it as a lead, not a fact "
+                       "(`ledger-takeover` fills the field in)")
         if suspect:
             out.append("  possibly mis-declared, and excluded only by its own "
                        "`paths:`: " + ", ".join(sorted(suspect)[:6]))

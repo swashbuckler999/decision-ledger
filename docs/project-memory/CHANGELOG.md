@@ -231,3 +231,7 @@ carries the reasoning.
   compactions of the session that built it produced summaries of 30,991 then
   28,699 characters, so the second was not larger than the first. One pair,
   one project, 7.4% — recorded with its weaknesses (ADR-0083).
+- The update notice now says what an existing ledger keeps (everything) and
+  what it lacks (only the new `paths:` values), instead of leaving "structure
+  version 1 against 2" to be interpreted. The manifest's `?` legend names the
+  skill that fills the field in.
