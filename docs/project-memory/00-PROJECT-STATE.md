@@ -28,7 +28,8 @@ routing conflict that let a correctly adopted ledger go quiet for three weeks
 (ADR-0078), `ledger-takeover`, which is the first operation here that modifies
 files it did not create (ADR-0080), the `paths:` field the manifest matches on
 (ADR-0081), and the rule that a mistyped glob cannot produce silence
-(ADR-0082). Tagged `v0.4.0` at 06413cb.
+(ADR-0082). Released as `v0.4.0` -- tag, release object and `main` in
+agreement, which is what this project now means by released (ADR-0084).
 
 The ledger's own records carry `paths:` only for the ten written in this
 release. Every earlier record declares nothing and is matched weakly, by

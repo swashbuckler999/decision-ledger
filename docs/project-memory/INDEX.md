@@ -97,6 +97,7 @@ What was chosen, and why.
 | [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md) | Records declare the paths they govern | accepted | 2026-12-29 |
 | [ADR-0082](decisions/ADR-0082-a-mistyped-glob-must-not-be-able-to-produce-sile.md) | A mistyped glob must not be able to produce silence | accepted | 2026-12-29 |
 | [ADR-0083](decisions/ADR-0083-the-first-measured-compactions-under-the-new-bri.md) | The first measured compactions under the new brief | accepted | 2026-12-29 |
+| [ADR-0084](decisions/ADR-0084-a-release-is-the-tag-the-release-object-and-main.md) | A release is the tag, the release object and main agreeing | accepted | 2026-12-29 |
 
 
 ## Rejections
@@ -203,7 +204,7 @@ Every record that touches each topic, from its `tags`.
 - **real-install** — [ADR-0038](decisions/ADR-0038-report-a-record-history-kept-in-one-file.md), [ADR-0043](decisions/ADR-0043-keep-outside-paths-out-of-the-activity-trail.md), [ADR-0047](decisions/ADR-0047-change-detection-stops-depending-on-git.md), [ADR-0048](decisions/ADR-0048-the-stop-gate-reports-what-each-store-received.md), [ADR-0049](decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md)
 - **regression** — [ADR-0035](decisions/ADR-0035-a-committed-record-is-still-a-record.md)
 - **rejection-revisited** — [ADR-0039](decisions/ADR-0039-read-a-decisions-document-as-a-source.md)
-- **release** — [ADR-0051](decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md), [ADR-0076](decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md)
+- **release** — [ADR-0051](decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md), [ADR-0076](decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md), [ADR-0084](decisions/ADR-0084-a-release-is-the-tag-the-release-object-and-main.md)
 - **review** — [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md)
 - **robustness** — [ADR-0020](decisions/ADR-0020-treat-a-config-of-the-wrong-shape-as-absent.md), [ADR-0024](decisions/ADR-0024-harden-reads-and-writes-against-hand-written-inp.md)
 - **safety** — [ADR-0008](decisions/ADR-0008-never-overwrite-a-file-we-did-not-write.md), [REJ-0012](rejections/REJ-0012-unattended-takeover-on-plugin-update.md), [REJ-0016](rejections/REJ-0016-rewriting-a-dated-entry-to-fit-the-record-templa.md)
@@ -230,11 +231,11 @@ Every record that touches each topic, from its `tags`.
 - **triage** — [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md)
 - **trial** — [ADR-0029](decisions/ADR-0029-trial-the-whole-flow-on-copies-of-real-projects.md)
 - **trust** — [ADR-0072](decisions/ADR-0072-the-ledger-informs-the-agent-it-does-not-authori.md)
-- **upgrade** — [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md), [ADR-0058](decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md), [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md), [ADR-0075](decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md), [ADR-0076](decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md)
+- **upgrade** — [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md), [ADR-0058](decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md), [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md), [ADR-0075](decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md), [ADR-0076](decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md), [ADR-0084](decisions/ADR-0084-a-release-is-the-tag-the-release-object-and-main.md)
 - **user-pushback** — [ADR-0039](decisions/ADR-0039-read-a-decisions-document-as-a-source.md)
 - **ux** — [ADR-0045](decisions/ADR-0045-installing-into-a-project-is-the-opt-in-and-sile.md), [ADR-0057](decisions/ADR-0057-take-the-project-over-do-not-decline-to-start.md), [REJ-0004](rejections/REJ-0004-blocking-stop-hook-by-default.md), [REJ-0009](rejections/REJ-0009-silence-when-a-project-has-not-opted-in.md)
 - **verification** — [ADR-0026](decisions/ADR-0026-install-the-plugin-and-drive-it-from-the-install.md), [ADR-0029](decisions/ADR-0029-trial-the-whole-flow-on-copies-of-real-projects.md), [ADR-0075](decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md)
-- **versioning** — [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md), [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md), [ADR-0076](decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md)
+- **versioning** — [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md), [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md), [ADR-0076](decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md), [ADR-0084](decisions/ADR-0084-a-release-is-the-tag-the-release-object-and-main.md)
 - **windows** — [ADR-0023](decisions/ADR-0023-serialise-ledger-writes-with-a-lock-file.md), [ADR-0024](decisions/ADR-0024-harden-reads-and-writes-against-hand-written-inp.md), [ADR-0074](decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md)
 - **worktree** — [ADR-0018](decisions/ADR-0018-recognise-worktrees-and-submodules-as-git.md)
 - **yaml** — [ADR-0037](decisions/ADR-0037-validate-skill-frontmatter-as-strict-yaml.md)
@@ -285,7 +286,7 @@ Read this before changing or superseding a record: these are the records that al
 | [ADR-0036](decisions/ADR-0036-fall-back-from-python-to-python3-in-the-hook-com.md) | ADR-0040, ADR-0053 |
 | [ADR-0038](decisions/ADR-0038-report-a-record-history-kept-in-one-file.md) | ADR-0039 |
 | [ADR-0039](decisions/ADR-0039-read-a-decisions-document-as-a-source.md) | ADR-0061 |
-| [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md) | ADR-0060, ADR-0075, ADR-0076 |
+| [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md) | ADR-0060, ADR-0075, ADR-0076, ADR-0084 |
 | [ADR-0041](decisions/ADR-0041-enable-takes-its-own-scope-and-the-install-page-.md) | ADR-0042, ADR-0043, ADR-0045, ADR-0046 |
 | [ADR-0042](decisions/ADR-0042-the-installing-session-cannot-verify-its-own-ins.md) | ADR-0043, ADR-0045, ADR-0063 |
 | [ADR-0043](decisions/ADR-0043-keep-outside-paths-out-of-the-activity-trail.md) | ADR-0049, CR-0003 |
@@ -314,7 +315,8 @@ Read this before changing or superseding a record: these are the records that al
 | [ADR-0072](decisions/ADR-0072-the-ledger-informs-the-agent-it-does-not-authori.md) | ADR-0073, ADR-0077 |
 | [ADR-0073](decisions/ADR-0073-redact-where-the-plugin-reads-check-where-it-can.md) | ADR-0074 |
 | [ADR-0074](decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md) | ADR-0075 |
-| [ADR-0075](decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md) | ADR-0076 |
+| [ADR-0075](decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md) | ADR-0076, ADR-0084 |
+| [ADR-0076](decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md) | ADR-0084 |
 | [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md) | ADR-0079, ADR-0083 |
 | [ADR-0078](decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md) | ADR-0079, ADR-0080, ADR-0082, REJ-0012, REJ-0013, REJ-0014, REJ-0015 |
 | [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md) | ADR-0081, ADR-0082, ADR-0083 |

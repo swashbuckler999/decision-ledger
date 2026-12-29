@@ -235,3 +235,8 @@ carries the reasoning.
   what it lacks (only the new `paths:` values), instead of leaving "structure
   version 1 against 2" to be interpreted. The manifest's `?` legend names the
   skill that fills the field in.
+- 2026-12-29 **ADR-0084** A release is the tag, the release object and main agreeing - `docs/project-memory/decisions/ADR-0084-a-release-is-the-tag-the-release-object-and-main.md`
+- A release now means the tag, the GitHub release object and `main` agreeing,
+  in that sequence and finished in one sitting — a bare tag announces nothing,
+  because the update check reads `releases/latest`, not the latest tag
+  (ADR-0084).
