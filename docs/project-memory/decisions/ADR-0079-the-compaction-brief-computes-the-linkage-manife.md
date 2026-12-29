@@ -9,6 +9,7 @@ superseded_by: null
 reverses: []
 related: [ADR-0077, ADR-0049, ADR-0078, ADR-0003, ADR-0027]
 tags: [pre-compact, context-cost, external-review, hooks]
+paths: [scripts/pre_compact.py, scripts/_ledger.py]
 ---
 
 # ADR-0079: The compaction brief computes the linkage manifest

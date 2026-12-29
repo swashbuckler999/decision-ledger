@@ -7,6 +7,7 @@ status: rejected
 reversed_by: null
 related: [ADR-0080, ADR-0009, ADR-0078]
 tags: [takeover, backfill, signal-to-noise]
+paths: [skills/ledger-takeover/**, skills/ledger-backfill/**]
 ---
 
 # REJ-0013: Mechanical full backfill of a drift window

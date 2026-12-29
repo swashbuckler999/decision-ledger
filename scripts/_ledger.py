@@ -397,6 +397,86 @@ def id_list(value):
             for part in text.strip("[]").split(",") if part.strip()]
 
 
+def path_globs(fm):
+    """The repo-relative globs a record declares it governs.
+
+    `paths:` is what makes the compaction manifest exact rather than inferred:
+    without it, which records bind the file being edited has to be guessed
+    from titles and tags, which is the guesswork the manifest exists to
+    replace. A trailing `/` is read as "everything under here", because that
+    is what a person means by `scripts/` and a record that quietly governed
+    one directory entry instead of a subtree would be worse than none.
+    See ADR-0081.
+    """
+    out = []
+    for g in id_list(fm.get("paths")):
+        g = g.replace("\\", "/").strip().lstrip("./")
+        if not g:
+            continue
+        out.append(g[:-1] + "/**" if g.endswith("/") else g)
+    return out
+
+
+def glob_matches(glob, candidates):
+    """Which of `candidates` a single record glob covers.
+
+    `fnmatch` is used rather than `pathlib.match`, deliberately: its `*`
+    crosses `/`, so `src/**` covers `src/a/b.py` the way a reader expects a
+    record's scope to read. The cost is that `src/*.py` also matches
+    `src/a/b.py`; over-matching names an extra record in the manifest, which
+    is the safe direction -- the same direction `tree_paths` already chooses.
+    """
+    glob = glob.lower()
+    plain = glob.replace("**", "").replace("*", "").replace("?", "")
+    hits = []
+    for c in candidates:
+        low = c.lower()
+        if fnmatch.fnmatch(low, glob):
+            hits.append(c)
+        elif plain == glob and (low == glob or low.startswith(glob.rstrip("/") + "/")):
+            hits.append(c)  # a bare path or directory, no wildcard in it
+    return hits
+
+
+def governed_by_paths(fm, candidates):
+    """True when a record declares `paths:` covering any of `candidates`."""
+    globs = path_globs(fm)
+    if not globs:
+        return None  # declares nothing: the caller decides whether to guess
+    return any(glob_matches(g, candidates) for g in globs)
+
+
+def spent_records(root, payload=None, cap=6):
+    """Records whose declared paths match nothing in the repository.
+
+    Either the code moved or the decision is spent, and both are worth saying.
+    A record that governs a path which no longer exists is a rule nobody can
+    apply and nobody can see has stopped applying. See ADR-0081.
+
+    Returns [(id, [globs])], capped. Empty where the tree cannot be read --
+    an unreadable tree is not evidence that a record is spent.
+    """
+    found, _complete = tree_paths(root)
+    if not found:
+        return []
+    paths = list(found)
+    out = []
+    for kind in ("adr", "rej", "cr"):
+        for p in records(kind, payload):
+            fm = frontmatter(p) or {}
+            if str(fm.get("status", "")).strip().lower() in ("reversed", "superseded"):
+                continue
+            globs = path_globs(fm)
+            if not globs:
+                continue
+            dead = [g for g in globs if not glob_matches(g, paths)]
+            if dead and len(dead) == len(globs):
+                out.append((fm.get("id") or p.stem, dead))
+                if len(out) >= cap:
+                    return out
+    return out
+
+
 def is_reversed(path):
     """True once a rejection has been overturned by a decision.
 

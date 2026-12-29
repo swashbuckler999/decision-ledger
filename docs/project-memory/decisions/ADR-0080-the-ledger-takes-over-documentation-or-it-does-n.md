@@ -9,6 +9,7 @@ superseded_by: null
 reverses: []
 related: [ADR-0078, ADR-0061, ADR-0009, ADR-0005, REJ-0012, REJ-0013, REJ-0014, REJ-0003]
 tags: [takeover, adoption, skills, continuity, silent-failure]
+paths: [skills/ledger-takeover/**, skills/decision-ledger/**, skills/ledger-adopt/**, scripts/_ledger.py, scripts/session_start.py]
 ---
 
 # ADR-0080: The ledger takes over documentation, or it does not own it

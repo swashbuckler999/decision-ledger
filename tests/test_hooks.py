@@ -3697,8 +3697,15 @@ def test_the_per_store_summary_sees_a_partly_recorded_session():
         check("rejections shown at zero", "rejections 0" in ctx, ctx[:200])
         check("change requests shown at zero", "change requests 0" in ctx)
         check("constraints shown at zero", "constraints 0" in ctx)
-        check("and it stays short", len(ctx.strip().splitlines()) <= 8,
-              str(len(ctx.strip().splitlines())))
+        # The summary block itself, not the whole hook output: a scaffolded
+        # record carries an empty `paths:`, so the write-time reminder now
+        # fires beside it legitimately (ADR-0081). What this guards is that
+        # the per-store summary stays a summary.
+        block = ctx.split("Recorded this session:")[1]
+        check("and it stays short", len(block.strip().splitlines()) <= 8,
+              str(len(block.strip().splitlines())))
+        check("the scaffolded record is asked for its paths",
+              "declares no `paths:`" in ctx, ctx[:200])
 
         out2, _e, _c = run_hook("stop_gate.py", p)
         check("once per session, not once per turn",
@@ -4638,6 +4645,125 @@ def test_the_never_rewrite_rule_and_takeover_do_not_contradict():
           "git revert" in over, "no exit stated")
 
 
+def test_a_record_declares_what_it_governs():
+    """`paths:` is what makes the manifest exact instead of inferred, and the
+    fallback is what makes it useful before anybody has filled it in.
+    See ADR-0081."""
+    print("\nRecords declare the paths they govern")
+    sys.path.insert(0, str(SCRIPTS))
+    import _ledger as Lmod
+
+    check("a trailing slash means the subtree",
+          Lmod.path_globs({"paths": "[scripts/]"}) == ["scripts/**"],
+          str(Lmod.path_globs({"paths": "[scripts/]"})))
+    check("a glob crosses directory separators",
+          Lmod.glob_matches("src/**", ["src/a/b.py"]) == ["src/a/b.py"], "no match")
+    check("a bare directory matches what is under it",
+          Lmod.glob_matches("src/", ["src/a.py"]) and
+          not Lmod.glob_matches("src/", ["srcx/a.py"]), "prefix leaked")
+    check("a record that declares nothing returns None, not False",
+          Lmod.governed_by_paths({}, ["a.py"]) is None, "not None")
+
+    d = make_repo()
+    try:
+        (d / "src").mkdir()
+        (d / "src" / "loader.py").write_text("x = 1\n", encoding="utf-8")
+        recs = d / "docs" / "project-memory" / "decisions"
+        (recs / "ADR-0001-declared.md").write_text(
+            "---\nid: ADR-0001\ntype: decision\ntitle: The loader stays sync\n"
+            f"date: {time.strftime('%Y-%m-%d')}\nstatus: accepted\n"
+            "paths: [src/**]\n---\n\n# ADR-0001\n\nNo filename here.\n",
+            encoding="utf-8")
+        (recs / "ADR-0002-elsewhere.md").write_text(
+            "---\nid: ADR-0002\ntype: decision\ntitle: About the docs\n"
+            f"date: {time.strftime('%Y-%m-%d')}\nstatus: accepted\n"
+            "paths: [docs/**]\n---\n\n# ADR-0002\n\nMentions src/loader.py.\n",
+            encoding="utf-8")
+        (recs / "ADR-0003-undeclared.md").write_text(
+            "---\nid: ADR-0003\ntype: decision\ntitle: Older call\n"
+            f"date: {time.strftime('%Y-%m-%d')}\nstatus: accepted\n---\n\n"
+            "# ADR-0003\n\nThis one is about src/loader.py.\n", encoding="utf-8")
+        commit_all(d)
+        run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+        (d / "src" / "loader.py").write_text("x = 2\n", encoding="utf-8")
+        out, _e, _r = run_hook("pre_compact.py", {"cwd": str(d)})
+
+        check("a declared match is listed", "ADR-0001" in out, out[:300])
+        check("and is not marked as a guess",
+              "ADR-0001  The loader stays sync\n" in out, out[:300])
+        check("a record that declares other paths is excluded even if it names the file",
+              "ADR-0002" not in out, out[:300])
+        check("a record with no paths is still found", "ADR-0003" in out, out[:300])
+        check("but marked as a weak match", "ADR-0003" in out and
+              out.split("ADR-0003")[1].split("\n")[0].rstrip().endswith("?"),
+              out[:300])
+        check("and the mark is explained once",
+              out.count("? = this record declares no") == 1, out[:400])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_gate_asks_for_paths_and_reports_spent_scopes():
+    """Write-time for records this session wrote; never the whole ledger at
+    once. And a scope that matches nothing is worth saying. See ADR-0081."""
+    print("\nThe gate asks for paths, and reports a spent scope")
+    d = make_repo()
+    try:
+        (d / "src").mkdir()
+        (d / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        recs = d / "docs" / "project-memory" / "decisions"
+        (recs / "ADR-0001-spent.md").write_text(
+            "---\nid: ADR-0001\ntype: decision\ntitle: A rule about a gone path\n"
+            f"date: {time.strftime('%Y-%m-%d')}\nstatus: accepted\n"
+            "paths: [legacy/bridge/**]\n---\n\n# ADR-0001\n", encoding="utf-8")
+        commit_all(d)
+        run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+
+        (recs / "ADR-0002-no-paths.md").write_text(
+            "---\nid: ADR-0002\ntype: decision\ntitle: Decided today\n"
+            f"date: {time.strftime('%Y-%m-%d')}\nstatus: accepted\n---\n\n"
+            "# ADR-0002\n", encoding="utf-8")
+        (d / "src" / "b.py").write_text("y = 2\n", encoding="utf-8")
+        ctx = context_of(run_hook("stop_gate.py", {
+            "cwd": str(d), "hook_event_name": "Stop", "session_id": "s1"})[0])
+
+        check("asks the record written this session for its paths",
+              "ADR-0002 declares no `paths:`" in ctx, ctx[:400])
+        check("does not list the pre-existing record as missing it",
+              "ADR-0001 declares" not in ctx, ctx[:400])
+        check("reports the scope that matches nothing",
+              "no longer exist in this repository" in ctx and
+              "legacy/bridge/**" in ctx, ctx[:600])
+
+        ctx2 = context_of(run_hook("stop_gate.py", {
+            "cwd": str(d), "hook_event_name": "Stop", "session_id": "s1"})[0])
+        check("the spent scope is said once per session",
+              "no longer exist in this repository" not in ctx2, ctx2[:300])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_every_record_template_carries_paths():
+    """A field the templates omit is a field nobody fills in. See ADR-0081."""
+    print("\nThe templates carry paths")
+    src = (SCRIPTS / "new_record.py").read_text(encoding="utf-8")
+    check("all three scaffolds declare it", src.count("paths: []") == 3,
+          str(src.count("paths: []")))
+    tpl = (ROOT / "skills" / "decision-ledger" / "templates.md").read_text(
+        encoding="utf-8")
+    check("and so do the copies the skill shows", tpl.count("paths: []") == 3,
+          str(tpl.count("paths: []")))
+    skill = (ROOT / "skills" / "decision-ledger" / "SKILL.md").read_text(
+        encoding="utf-8")
+    check("the skill says how to fill it", "### 2b." in skill, "no step 2b")
+    over = (ROOT / "skills" / "ledger-takeover" / "SKILL.md").read_text(
+        encoding="utf-8")
+    check("and backfilling it is takeover's job alone",
+          "metadata, not entry text" in over, "not stated")
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -4686,6 +4812,9 @@ def main():
               test_a_quiet_ledger_says_how_quiet_and_a_healthy_one_says_nothing,
               test_a_ledger_behind_the_installed_layout_is_told_once,
               test_the_never_rewrite_rule_and_takeover_do_not_contradict,
+              test_a_record_declares_what_it_governs,
+              test_the_gate_asks_for_paths_and_reports_spent_scopes,
+              test_every_record_template_carries_paths,
               test_a_record_without_a_status_is_not_a_decision_in_force,
               test_a_record_title_is_a_single_line,
               test_a_briefing_that_only_grows_is_reported,

@@ -524,6 +524,70 @@ def routing_conflict_warning(cwd, payload):
     return ROUTING_MESSAGE.format(lines=lines)
 
 
+NO_PATHS_MESSAGE = """\
+{names} declare{verb} no `paths:`.
+
+That field is what makes the compaction manifest exact: a record that says
+which files it governs is matched against them, and a record that does not can
+only be guessed at from its own text. Add the globs it binds -- for example
+`paths: [scripts/**, docs/schema.md]` -- while you still remember what the
+decision was about. See ADR-0081.
+"""
+
+SPENT_MESSAGE = """\
+These records govern paths that no longer exist in this repository:
+
+{lines}
+
+Either the code moved, in which case the record's `paths:` should follow it,
+or the decision is spent, in which case say so in its status rather than
+leaving a rule nobody can apply and nobody can see has stopped applying.
+"""
+
+
+def no_paths_warning(cwd, files, payload):
+    """A record written this session that does not say what it governs.
+
+    Checked only against records this session wrote, never the whole ledger:
+    every existing record predates the field, and a gate that reported all of
+    them at once would be a wall rather than a reminder on the first turn
+    after an update. Backfilling the rest is takeover's job (ADR-0081).
+    """
+    if not files:
+        return None
+    missing = []
+    for f in files:
+        if not L.is_recording_path(f, payload):
+            continue
+        full = L.project_dir(payload) / f
+        fm = L.frontmatter(full) or {}
+        if not fm.get("id"):
+            continue
+        if not L.path_globs(fm):
+            missing.append(fm["id"])
+    if not missing:
+        return None
+    names = ", ".join(sorted(missing))
+    return NO_PATHS_MESSAGE.format(
+        names=names, verb="s" if len(missing) == 1 else "")
+
+
+def spent_warning(cwd, payload):
+    """Records whose declared paths match nothing. Once per session.
+
+    A repository condition rather than a condition of this turn, and one the
+    user can only act on deliberately, so it is said once and not repeated.
+    """
+    spent = L.spent_records(cwd, payload)
+    if not spent:
+        return None
+    session = str(payload.get("session_id") or "no-session-id")
+    if already_reported(cwd, "last-spent", session, payload):
+        return None
+    lines = "\n".join(f"  {rid}  ->  {', '.join(globs)}" for rid, globs in spent)
+    return SPENT_MESSAGE.format(lines=lines)
+
+
 def unrecorded_warning(cwd, files, payload):
     if files is None:
         return None  # detection unavailable; SessionStart has already said so
@@ -737,6 +801,8 @@ def body():
                             context_budget_warning(cwd, payload),
                             reversal_warning(cwd, payload),
                             routing_conflict_warning(cwd, payload),
+                            spent_warning(cwd, payload),
+                            no_paths_warning(cwd, files, payload),
                             secret_warning(cwd, files, payload),
                             frozen_warning(cwd, files, payload),
                             unrecorded_warning(cwd, files, payload),

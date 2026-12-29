@@ -7,6 +7,7 @@ status: rejected
 reversed_by: null
 related: [ADR-0080, ADR-0009, REJ-0013]
 tags: [takeover, append-only, safety]
+paths: [skills/ledger-takeover/**]
 ---
 
 # REJ-0016: Rewriting a dated entry to fit the record template

@@ -21,6 +21,7 @@ supersedes: []            # e.g. [ADR-0007]
 superseded_by: null       # e.g. ADR-0019
 related: []               # e.g. [REJ-0003, CR-0002]
 tags: []
+paths: []
 ---
 
 ## Discussion
@@ -68,6 +69,7 @@ date: YYYY-MM-DD
 status: rejected          # rejected | revisited
 related: []
 tags: []
+paths: []
 ---
 
 ## What was proposed
@@ -107,6 +109,7 @@ origin: user              # user | bug | external constraint | pivot
 diverts_from: null        # ADR-NNNN or spec reference, if this changes direction
 related: []
 tags: []
+paths: []
 ---
 
 ## Request

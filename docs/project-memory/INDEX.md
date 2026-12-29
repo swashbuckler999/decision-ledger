@@ -94,6 +94,7 @@ What was chosen, and why.
 | [ADR-0078](decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md) | Never close a store you cannot redirect | accepted | 2026-12-29 |
 | [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md) | The compaction brief computes the linkage manifest | accepted | 2026-12-29 |
 | [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md) | The ledger takes over documentation, or it does not own it | accepted | 2026-12-29 |
+| [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md) | Records declare the paths they govern | accepted | 2026-12-29 |
 
 
 ## Rejections
@@ -146,7 +147,7 @@ Every record that touches each topic, from its `tags`.
 - **concurrency** — [ADR-0023](decisions/ADR-0023-serialise-ledger-writes-with-a-lock-file.md), [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md), [ADR-0074](decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md)
 - **config** — [ADR-0020](decisions/ADR-0020-treat-a-config-of-the-wrong-shape-as-absent.md), [ADR-0046](decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md), [ADR-0061](decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md)
 - **constraints** — [ADR-0052](decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md)
-- **context-cost** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md)
+- **context-cost** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md)
 - **continuity** — [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md), [REJ-0012](rejections/REJ-0012-unattended-takeover-on-plugin-update.md), [REJ-0014](rejections/REJ-0014-a-structure-version-line-on-every-session-of-a-h.md)
 - **corpus** — [ADR-0016](decisions/ADR-0016-score-mined-commits-and-cap-the-worklist.md), [ADR-0018](decisions/ADR-0018-recognise-worktrees-and-submodules-as-git.md), [ADR-0022](decisions/ADR-0022-do-not-advise-a-backfill-that-would-find-nothing.md), [ADR-0029](decisions/ADR-0029-trial-the-whole-flow-on-copies-of-real-projects.md), [REJ-0008](rejections/REJ-0008-mine-every-commit-that-states-a-reason.md)
 - **cost** — [REJ-0005](rejections/REJ-0005-run-the-ledger-on-a-cheaper-model.md)
@@ -162,7 +163,7 @@ Every record that touches each topic, from its `tags`.
 - **encoding** — [ADR-0024](decisions/ADR-0024-harden-reads-and-writes-against-hand-written-inp.md)
 - **enforcement** — [ADR-0003](decisions/ADR-0003-hooks-carry-enforcement-not-instructions.md), [ADR-0007](decisions/ADR-0007-mechanical-check-for-state-file-loss.md), [ADR-0012](decisions/ADR-0012-the-scan-is-mechanical-the-mapping-is-approved.md), [REJ-0002](rejections/REJ-0002-global-claude-md-mandate-as-enforcement.md), [REJ-0004](rejections/REJ-0004-blocking-stop-hook-by-default.md)
 - **evidence** — [ADR-0011](decisions/ADR-0011-defaults-come-from-the-corpus-not-intuition.md), [ADR-0013](decisions/ADR-0013-match-adoptable-roles-strictly.md), [ADR-0016](decisions/ADR-0016-score-mined-commits-and-cap-the-worklist.md)
-- **external-review** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0078](decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md)
+- **external-review** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0078](decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md)
 - **external-validator** — [ADR-0037](decisions/ADR-0037-validate-skill-frontmatter-as-strict-yaml.md)
 - **false-positive** — [ADR-0022](decisions/ADR-0022-do-not-advise-a-backfill-that-would-find-nothing.md), [ADR-0033](decisions/ADR-0033-tell-this-sessions-work-from-the-trees-existing-.md)
 - **first-run** — [ADR-0028](decisions/ADR-0028-the-activity-trail-is-not-a-recording.md)
@@ -192,7 +193,7 @@ Every record that touches each topic, from its `tags`.
 - **performance** — [REJ-0005](rejections/REJ-0005-run-the-ledger-on-a-cheaper-model.md)
 - **plan-mode** — [CR-0003](change-requests/CR-0003-the-activity-trail-records-writes-it-cannot-name.md)
 - **post-tool-use** — [ADR-0049](decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md)
-- **pre-compact** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md)
+- **pre-compact** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md)
 - **privacy** — [ADR-0021](decisions/ADR-0021-redact-local-machine-references-from-the-repo.md), [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md), [ADR-0043](decisions/ADR-0043-keep-outside-paths-out-of-the-activity-trail.md), [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md), [REJ-0007](rejections/REJ-0007-publishing-the-owners-project-names.md)
 - **published** — [ADR-0021](decisions/ADR-0021-redact-local-machine-references-from-the-repo.md), [ADR-0025](decisions/ADR-0025-a-deterministic-install-page-written-for-agents.md)
 - **publishing** — [ADR-0052](decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md)
@@ -204,7 +205,7 @@ Every record that touches each topic, from its `tags`.
 - **robustness** — [ADR-0020](decisions/ADR-0020-treat-a-config-of-the-wrong-shape-as-absent.md), [ADR-0024](decisions/ADR-0024-harden-reads-and-writes-against-hand-written-inp.md)
 - **safety** — [ADR-0008](decisions/ADR-0008-never-overwrite-a-file-we-did-not-write.md), [REJ-0012](rejections/REJ-0012-unattended-takeover-on-plugin-update.md), [REJ-0016](rejections/REJ-0016-rewriting-a-dated-entry-to-fit-the-record-templa.md)
 - **scanner** — [ADR-0046](decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md)
-- **schema** — [ADR-0004](decisions/ADR-0004-separate-namespaces-for-adr-rej-and-cr.md), [ADR-0005](decisions/ADR-0005-state-file-hand-maintained-and-capped.md), [ADR-0006](decisions/ADR-0006-constraints-get-their-own-append-only-file.md), [ADR-0009](decisions/ADR-0009-adopt-what-exists-own-only-the-briefing.md), [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md), [ADR-0065](decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md), [ADR-0066](decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md), [ADR-0067](decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md), [ADR-0069](decisions/ADR-0069-fail-closed-where-the-ledger-leaves-the-project-.md), [ADR-0070](decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md), [REJ-0003](rejections/REJ-0003-single-append-only-decisions-file.md)
+- **schema** — [ADR-0004](decisions/ADR-0004-separate-namespaces-for-adr-rej-and-cr.md), [ADR-0005](decisions/ADR-0005-state-file-hand-maintained-and-capped.md), [ADR-0006](decisions/ADR-0006-constraints-get-their-own-append-only-file.md), [ADR-0009](decisions/ADR-0009-adopt-what-exists-own-only-the-briefing.md), [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md), [ADR-0065](decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md), [ADR-0066](decisions/ADR-0066-the-briefing-is-a-compaction-so-it-has-no-line-l.md), [ADR-0067](decisions/ADR-0067-an-index-by-subject-and-the-links-read-backwards.md), [ADR-0069](decisions/ADR-0069-fail-closed-where-the-ledger-leaves-the-project-.md), [ADR-0070](decisions/ADR-0070-a-briefing-that-only-grows-is-not-a-compaction.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md), [REJ-0003](rejections/REJ-0003-single-append-only-decisions-file.md)
 - **scope** — [ADR-0041](decisions/ADR-0041-enable-takes-its-own-scope-and-the-install-page-.md), [CR-0001](change-requests/CR-0001-build-for-forex-ml-publish-later.md), [REJ-0015](rejections/REJ-0015-narrow-repair-of-the-routing-conflict-without-ta.md)
 - **security** — [ADR-0020](decisions/ADR-0020-treat-a-config-of-the-wrong-shape-as-absent.md), [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md), [ADR-0069](decisions/ADR-0069-fail-closed-where-the-ledger-leaves-the-project-.md), [ADR-0072](decisions/ADR-0072-the-ledger-informs-the-agent-it-does-not-authori.md), [ADR-0073](decisions/ADR-0073-redact-where-the-plugin-reads-check-where-it-can.md)
 - **selection** — [ADR-0030](decisions/ADR-0030-test-skill-selection-against-the-advertised-text.md)
@@ -218,7 +219,7 @@ Every record that touches each topic, from its `tags`.
 - **skills** — [ADR-0030](decisions/ADR-0030-test-skill-selection-against-the-advertised-text.md), [ADR-0031](decisions/ADR-0031-anchor-every-script-path-the-instructions-give.md), [ADR-0032](decisions/ADR-0032-let-the-script-own-the-changelog-entry.md), [ADR-0034](decisions/ADR-0034-a-missing-file-is-a-gap-to-report-never-a-stop.md), [ADR-0037](decisions/ADR-0037-validate-skill-frontmatter-as-strict-yaml.md), [ADR-0042](decisions/ADR-0042-the-installing-session-cannot-verify-its-own-ins.md), [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md)
 - **stop-gate** — [ADR-0062](decisions/ADR-0062-the-stop-gate-speaks-where-the-ledger-is-missing.md), [ADR-0078](decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md)
 - **stop-hook** — [ADR-0028](decisions/ADR-0028-the-activity-trail-is-not-a-recording.md), [ADR-0033](decisions/ADR-0033-tell-this-sessions-work-from-the-trees-existing-.md), [ADR-0035](decisions/ADR-0035-a-committed-record-is-still-a-record.md), [ADR-0047](decisions/ADR-0047-change-detection-stops-depending-on-git.md), [ADR-0048](decisions/ADR-0048-the-stop-gate-reports-what-each-store-received.md)
-- **takeover** — [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md), [REJ-0012](rejections/REJ-0012-unattended-takeover-on-plugin-update.md), [REJ-0013](rejections/REJ-0013-mechanical-full-backfill-of-a-drift-window.md), [REJ-0015](rejections/REJ-0015-narrow-repair-of-the-routing-conflict-without-ta.md), [REJ-0016](rejections/REJ-0016-rewriting-a-dated-entry-to-fit-the-record-templa.md)
+- **takeover** — [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md), [REJ-0012](rejections/REJ-0012-unattended-takeover-on-plugin-update.md), [REJ-0013](rejections/REJ-0013-mechanical-full-backfill-of-a-drift-window.md), [REJ-0015](rejections/REJ-0015-narrow-repair-of-the-routing-conflict-without-ta.md), [REJ-0016](rejections/REJ-0016-rewriting-a-dated-entry-to-fit-the-record-templa.md)
 - **testing** — [ADR-0027](decisions/ADR-0027-replay-whole-sessions-not-single-hooks.md), [ADR-0030](decisions/ADR-0030-test-skill-selection-against-the-advertised-text.md), [ADR-0044](decisions/ADR-0044-a-test-must-never-write-to-the-project-it-tests.md), [ADR-0074](decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md)
 - **tests** — [ADR-0051](decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md), [ADR-0053](decisions/ADR-0053-the-docs-kept-prescribing-what-adr-0036-automated.md)
 - **token-efficiency** — [ADR-0071](decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md)
@@ -290,7 +291,7 @@ Read this before changing or superseding a record: these are the records that al
 | [ADR-0046](decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md) | ADR-0051, ADR-0053, ADR-0077 |
 | [ADR-0047](decisions/ADR-0047-change-detection-stops-depending-on-git.md) | ADR-0048, ADR-0049, ADR-0050, ADR-0062, REJ-0010 |
 | [ADR-0048](decisions/ADR-0048-the-stop-gate-reports-what-each-store-received.md) | ADR-0077 |
-| [ADR-0049](decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md) | ADR-0078, ADR-0079, CR-0003 |
+| [ADR-0049](decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md) | ADR-0078, ADR-0079, ADR-0081, CR-0003 |
 | [ADR-0050](decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md) | ADR-0047, ADR-0051, ADR-0066, ADR-0070 |
 | [ADR-0051](decisions/ADR-0051-the-readme-shipped-naming-the-previous-version.md) | ADR-0052, ADR-0053, ADR-0068 |
 | [ADR-0055](decisions/ADR-0055-declare-an-empty-network-host-list.md) | ADR-0060 |
@@ -298,7 +299,7 @@ Read this before changing or superseding a record: these are the records that al
 | [ADR-0058](decisions/ADR-0058-key-the-once-only-marker-by-version-and-clear-it.md) | ADR-0075 |
 | [ADR-0059](decisions/ADR-0059-tell-a-scaffold-from-a-history-by-age-and-size.md) | ADR-0057, REJ-0011 |
 | [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md) | ADR-0055, ADR-0068, ADR-0075, ADR-0076 |
-| [ADR-0061](decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md) | ADR-0057, ADR-0059, ADR-0064, ADR-0065, ADR-0078, ADR-0080, REJ-0011, REJ-0015 |
+| [ADR-0061](decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md) | ADR-0057, ADR-0059, ADR-0064, ADR-0065, ADR-0078, ADR-0080, ADR-0081, REJ-0011, REJ-0015 |
 | [ADR-0062](decisions/ADR-0062-the-stop-gate-speaks-where-the-ledger-is-missing.md) | ADR-0078 |
 | [ADR-0064](decisions/ADR-0064-the-briefing-cap-is-the-projects-and-never-cuts-.md) | ADR-0005, ADR-0066, ADR-0070, ADR-0071 |
 | [ADR-0065](decisions/ADR-0065-reversing-a-rejection-is-two-linked-statements.md) | ADR-0067, ADR-0068, ADR-0069 |
@@ -313,12 +314,13 @@ Read this before changing or superseding a record: these are the records that al
 | [ADR-0075](decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md) | ADR-0076 |
 | [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md) | ADR-0079 |
 | [ADR-0078](decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md) | ADR-0079, ADR-0080, REJ-0012, REJ-0013, REJ-0014, REJ-0015 |
-| [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md) | REJ-0012, REJ-0013, REJ-0014, REJ-0015, REJ-0016 |
+| [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md) | ADR-0081 |
+| [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md) | ADR-0081, REJ-0012, REJ-0013, REJ-0014, REJ-0015, REJ-0016 |
 | [CR-0002](change-requests/CR-0002-adapt-to-projects-that-already-keep-notes.md) | ADR-0009, ADR-0010, REJ-0006 |
 | [REJ-0001](rejections/REJ-0001-hidden-directory-for-project-memory.md) | ADR-0002 |
 | [REJ-0002](rejections/REJ-0002-global-claude-md-mandate-as-enforcement.md) | ADR-0003 |
 | [REJ-0003](rejections/REJ-0003-single-append-only-decisions-file.md) | ADR-0004, ADR-0038, ADR-0039, ADR-0049, ADR-0078, ADR-0080 |
-| [REJ-0004](rejections/REJ-0004-blocking-stop-hook-by-default.md) | ADR-0003, ADR-0018, ADR-0022, ADR-0026, ADR-0028, ADR-0033, ADR-0035, ADR-0047, ADR-0048, ADR-0060, ADR-0062, ADR-0073, ADR-0074, ADR-0077, ADR-0078, REJ-0014 |
+| [REJ-0004](rejections/REJ-0004-blocking-stop-hook-by-default.md) | ADR-0003, ADR-0018, ADR-0022, ADR-0026, ADR-0028, ADR-0033, ADR-0035, ADR-0047, ADR-0048, ADR-0060, ADR-0062, ADR-0073, ADR-0074, ADR-0077, ADR-0078, ADR-0081, REJ-0014 |
 | [REJ-0006](rejections/REJ-0006-migrate-existing-docs-into-records.md) | ADR-0009, ADR-0015, ADR-0038, ADR-0039, ADR-0045, ADR-0057, ADR-0061, CR-0002, REJ-0009 |
 | [REJ-0007](rejections/REJ-0007-publishing-the-owners-project-names.md) | ADR-0021, ADR-0068 |
 | [REJ-0008](rejections/REJ-0008-mine-every-commit-that-states-a-reason.md) | ADR-0015, ADR-0016 |
@@ -328,3 +330,4 @@ Read this before changing or superseding a record: these are the records that al
 | [REJ-0012](rejections/REJ-0012-unattended-takeover-on-plugin-update.md) | ADR-0080 |
 | [REJ-0013](rejections/REJ-0013-mechanical-full-backfill-of-a-drift-window.md) | ADR-0080, REJ-0016 |
 | [REJ-0014](rejections/REJ-0014-a-structure-version-line-on-every-session-of-a-h.md) | ADR-0080, REJ-0012 |
+| [REJ-0016](rejections/REJ-0016-rewriting-a-dated-entry-to-fit-the-record-templa.md) | ADR-0081 |

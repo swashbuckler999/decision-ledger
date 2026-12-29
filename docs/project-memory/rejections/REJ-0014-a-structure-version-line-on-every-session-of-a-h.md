@@ -7,6 +7,7 @@ status: rejected
 reversed_by: null
 related: [ADR-0080, ADR-0057, REJ-0004, ADR-0078]
 tags: [briefing, signal-to-noise, continuity]
+paths: [scripts/session_start.py]
 ---
 
 # REJ-0014: A structure-version line on every session of a healthy project

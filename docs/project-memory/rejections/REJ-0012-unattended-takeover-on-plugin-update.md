@@ -7,6 +7,7 @@ status: rejected
 reversed_by: null
 related: [ADR-0080, ADR-0078, REJ-0014]
 tags: [takeover, continuity, hooks, safety]
+paths: [skills/ledger-takeover/**, scripts/session_start.py, hooks/**]
 ---
 
 # REJ-0012: Unattended takeover on plugin update

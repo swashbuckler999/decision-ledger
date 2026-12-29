@@ -101,6 +101,13 @@ def linkage_manifest(payload, files):
     accurate rather than recalled, bounded, and incapable of compounding
     across compactions. See ADR-0079.
 
+    A record that declares `paths:` is matched exactly against the files the
+    session touched. A record that does not is matched the only way left --
+    its tags and the text of its body -- and is marked `?` in the output,
+    because on the day this ships every project on earth has zero records
+    carrying the field, and a manifest that required it would be useless on
+    arrival and would read as broken rather than as incomplete. See ADR-0081.
+
     A manifest is only ever as good as the ledger behind it, so a ledger that
     has stopped receiving records says so here rather than printing a
     confident, well-formatted, out-of-date list (ADR-0078).
@@ -115,26 +122,43 @@ def linkage_manifest(payload, files):
         if not subjects:
             return ""
 
-        hits = []
+        # Declared paths first, in their own right: a record that says what it
+        # governs is not a guess and must not be mixed in with ones that are.
+        changed = [str(f).replace("\\", "/") for f in files
+                   if not L.is_ledger_path(f, payload)]
+        strong, weak = [], []
         for kind in ("adr", "rej", "cr"):
             for p in L.records(kind, payload):
                 fm = L.frontmatter(p) or {}
                 if str(fm.get("status", "")).strip().lower() in ("reversed", "superseded"):
                     continue
+                declared = L.governed_by_paths(fm, changed)
+                if declared is True:
+                    strong.append((fm.get("id") or p.stem, L.title_of(p)))
+                    continue
+                if declared is False:
+                    continue  # it said what it governs, and this is not it
                 try:
                     text = p.read_text(encoding="utf-8", errors="replace").lower()
                 except Exception:
                     continue
                 if any(s in text for s in subjects):
-                    hits.append((fm.get("id") or p.stem, L.title_of(p)))
-        if not hits:
+                    weak.append((fm.get("id") or p.stem, L.title_of(p)))
+        if not strong and not weak:
             return ""
 
-        lines = [f"  {rid}  {title}" for rid, title in hits[:MANIFEST_CAP]]
-        if len(hits) > MANIFEST_CAP:
-            lines.append(f"  ...and {len(hits) - MANIFEST_CAP} more; the files "
+        lines = [f"  {rid}  {title}" for rid, title in strong[:MANIFEST_CAP]]
+        room = MANIFEST_CAP - len(lines)
+        if room > 0 and weak:
+            lines += [f"  {rid}  {title}  ?" for rid, title in weak[:room]]
+        total = len(strong) + len(weak)
+        if total > MANIFEST_CAP:
+            lines.append(f"  ...and {total - MANIFEST_CAP} more; the files "
                          "touched this session are named in the activity trail")
         out = ["Records in force for the work in flight:"] + lines
+        if weak and room > 0:
+            out.append("  ? = this record declares no `paths:`, so it was matched "
+                       "on its text; treat it as a lead, not a fact")
 
         stale = L.staleness(L.project_dir(payload), payload)
         if stale and stale[0] >= 7:

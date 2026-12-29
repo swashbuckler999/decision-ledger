@@ -22,11 +22,18 @@ and have already failed.
 
 ## Current status
 
-**v0.4.0, not yet released** — the compaction brief that points instead of
-restating and now computes the linkage manifest (ADR-0077, ADR-0079), the
+**v0.4.0, built and not released** — the compaction brief that points instead
+of restating and now computes the linkage manifest (ADR-0077, ADR-0079), the
 routing conflict that let a correctly adopted ledger go quiet for three weeks
-(ADR-0078), and `ledger-takeover`, which is the first operation here that
-modifies files it did not create (ADR-0080).
+(ADR-0078), `ledger-takeover`, which is the first operation here that modifies
+files it did not create (ADR-0080), and the `paths:` field the manifest
+matches on (ADR-0081). Held at the owner's instruction: not pushed, not
+tagged, not published.
+
+The ledger's own records carry `paths:` only for the eight written in this
+release. Every earlier record declares nothing and is matched weakly, by
+design -- filling them in is a takeover run, and this project has not had
+one.
 
 **v0.3.0, released 2026-12-15** — the token budget, the provenance line,
 secret redaction and the concurrency fix (ADR-0071 to ADR-0074), plus the
@@ -42,7 +49,7 @@ accurate in November and too modest by December.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 697 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 716 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -191,12 +198,16 @@ the user's own words.
    altered**, a second run that writes nothing, a following session that says
    nothing about structure, and `.ledger.json` deleted to confirm a human
    with no tooling can still follow the tree.
-2. **Measure two compactions against 0.4.0.** The ADR-0077 fix is judged by
+2. **Measure the cost of consulting a mature ledger, before and after
+   `paths:`.** The review's bar is an order of magnitude on "which decisions
+   govern this file and what do they require", on a project with 20+ records.
+   Half of that answer needs the `summary:` field, which is held back.
+3. **Measure two compactions against 0.4.0.** The ADR-0077 fix is judged by
    one thing: run a project to two compactions and measure both summaries from
    the transcript. It holds only if the second is not larger than the first.
    Under 0.3.0 it reliably was. Nothing about the fix is proven by reading the
    brief, and the unit tests only assert that the brief says the right things.
-3. **Run the item 4 protocol.** The eight rows in `docs/ROADMAP.md`, now nine:
+4. **Run the item 4 protocol.** The eight rows in `docs/ROADMAP.md`, now nine:
    row 0 brings the installed copy to the commit under test, because the
    first attempt found it fourteen commits behind and row 1 would have
    reported a feature missing that was simply not installed (ADR-0075). This
@@ -213,7 +224,7 @@ the user's own words.
    contradicted what this file already said: ADR-0057's handover only fires
    where there is no ledger, all six already had one, and the `no-ledger`
    scratch project is that test.
-4. **Verify 0.2.0 in a real project with existing notes.** Install it
+5. **Verify 0.2.0 in a real project with existing notes.** Install it
    somewhere that already has a changelog, confirm the handover offer appears
    at session start, that it repeats in a second session, and that saying yes
    runs the adoption. The whole of 0.1.1 and 0.1.2's opt-in work passed its

@@ -108,6 +108,26 @@ defaults" and be done. Ask about:
 Do not ask what the files already answer. A question whose answer is in
 `.ledger.json` is a question that teaches the user to stop reading them.
 
+## 3b. Backfilling `paths:` is takeover's job, and only takeover's
+
+Records written before the `paths:` field existed declare nothing, so the
+compaction manifest can only guess at them. Filling the field in is
+**metadata, not entry text** -- it adds a frontmatter line and changes not one
+word of what anybody argued -- so it does not breach the rule above. But it
+touches every record in the project, which makes it exactly the kind of
+sweeping change that must be proposed, approved and committed once, and
+**never** happen as a side effect of anything else. No hook does it. No
+ordinary session does it. Only a run of this skill, with the user's yes.
+
+In the plan, list it as its own group: how many records lack the field, the
+globs proposed for each, and the fact that nothing else in those files
+changes. Where the right globs cannot be read off the record, say so and leave
+the field empty rather than guessing -- an empty `paths:` is honest and the
+manifest handles it; a wrong one silently binds the wrong files.
+
+After the run, confirm with a diff that every change to a record file was the
+addition of one frontmatter line.
+
 ## 4. Backfill stays opt-in and selective
 
 Mechanically converting a month of entries produces volume, not memory, and

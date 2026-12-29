@@ -187,6 +187,42 @@ and [ADR-0079](project-memory/decisions/ADR-0079-the-compaction-brief-computes-t
 which also record what was rejected -- weakening reasoning preservation, and
 capping the summary by squeezing it rather than by recording more.
 
+### Records now say what they govern
+
+Nothing in the schema connected a record to the code it constrains, so the new
+manifest had to infer which records were in force from a record's own text.
+That is the guesswork the manifest exists to replace. Measured on a project
+with 25 records: 204 KB in total, about 51,000 tokens, while the index carries
+only id, title, status and date — so an agent that wants to be correct opens
+bodies, and three relevant records cost about 4,000 tokens to consult.
+
+Every record now carries `paths:` in its frontmatter:
+
+```yaml
+paths: [scripts/**, docs/schema.md]
+```
+
+- **The manifest matches on it exactly.** A record whose `paths:` cover a file
+  the session touched is a fact; one whose `paths:` cover none of them is
+  excluded, rather than guessed back in because it happens to mention the
+  filename.
+- **It degrades on day one.** No project has a single record carrying the
+  field yet, so a record without it is still matched on its text and marked
+  `?`, with one line saying what that means. A manifest that required the
+  field would read as broken rather than as incomplete.
+- **The gate asks for it at write time** — for records written in that
+  session only, never the whole ledger at once.
+- **A scope that matches nothing is surfaced.** Either the code moved and the
+  globs should follow it, or the decision is spent and its status should say
+  so.
+- **Filling the field in across an existing ledger is a takeover operation.**
+  It is metadata, not entry text, so it breaks no promise about rewriting
+  entries — but it touches every record, so it is proposed, approved and
+  committed once, with a diff check that each record file gained exactly one
+  line. No hook and no ordinary session does it.
+
+See [ADR-0081](project-memory/decisions/ADR-0081-records-declare-the-paths-they-govern.md).
+
 ### What is not yet proven
 
 Two things in this release are shipped on their design rather than on
@@ -196,6 +232,11 @@ evidence, and both are named here rather than left to be discovered:
   says. The bar is two compactions in a real project with both summaries
   measured from the transcript, the second no larger than the first. That
   measurement has not been made against this version.
+- **Whether `paths:` makes consulting a mature ledger cheaper.** The target
+  is an order-of-magnitude cut in the tokens needed to answer "which decisions
+  govern this file, and what do they require", measured on a project with 20
+  or more records before and after. The second half of that question needs a
+  one-line `summary:` field, which is deliberately not in this release.
 - **Whether a takeover is safe on a genuinely drifted project.** The
   mechanics were exercised end to end on a constructed repository -- the
   revert restored the tree byte for byte, no dated entry's text changed, a

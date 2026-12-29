@@ -24,6 +24,7 @@ superseded_by: null
 reverses: []
 related: []
 tags: []
+paths: []
 ---
 
 # {rid}: {title}
@@ -63,6 +64,7 @@ status: rejected
 reversed_by: null
 related: []
 tags: []
+paths: []
 ---
 
 # {rid}: {title}
@@ -101,6 +103,7 @@ origin: user
 diverts_from: null
 related: []
 tags: []
+paths: []
 ---
 
 # {rid}: {title}

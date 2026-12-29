@@ -7,6 +7,7 @@ status: rejected
 reversed_by: null
 related: [ADR-0078, ADR-0080, ADR-0061]
 tags: [takeover, adoption, scope]
+paths: [skills/ledger-takeover/**, scripts/session_start.py]
 ---
 
 # REJ-0015: Narrow repair of the routing conflict without takeover

@@ -205,3 +205,16 @@ carries the reasoning.
   create" rule is scoped to ordinary work, with the takeover carved out
   explicitly, and `ledger-adopt` no longer says the operation does not exist
   (ADR-0080).
+- 2026-12-29 **ADR-0081** Records declare the paths they govern - `docs/project-memory/decisions/ADR-0081-records-declare-the-paths-they-govern.md`
+- Records declare `paths:` — the globs a decision governs — in frontmatter, in
+  all three templates, and the compaction manifest matches on it exactly
+  instead of guessing from a record's text (ADR-0081).
+- The manifest still finds records that carry no `paths:` yet, marks them `?`
+  and says what the mark means, so it is useful before any project has
+  filled the field in (ADR-0081).
+- The Stop gate asks a record written this session for its `paths:`, and
+  reports once per session any record whose declared scope matches nothing in
+  the repository (ADR-0081).
+- Backfilling `paths:` across an existing ledger is takeover's job only:
+  proposed, approved, one commit, with a diff check that each record file
+  gained exactly one frontmatter line (ADR-0081).

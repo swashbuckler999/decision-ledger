@@ -9,6 +9,7 @@ superseded_by: null
 reverses: []
 related: [ADR-0012, ADR-0061, ADR-0062, ADR-0049, ADR-0009, REJ-0003, REJ-0004]
 tags: [adoption, silent-failure, external-review, hooks, session-start, stop-gate]
+paths: [scripts/_ledger.py, scripts/session_start.py, scripts/stop_gate.py, scripts/scan_project.py, skills/ledger-adopt/**]
 ---
 
 # ADR-0078: Never close a store you cannot redirect

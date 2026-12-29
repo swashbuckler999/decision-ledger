@@ -12,7 +12,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude_Code-2.1+-d97757?style=for-the-badge&labelColor=1c1917)](https://claude.com/claude-code)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&labelColor=1c1917&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-16a34a?style=for-the-badge&labelColor=1c1917)](#requirements)
-[![Checks](https://img.shields.io/badge/checks-697_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
+[![Checks](https://img.shields.io/badge/checks-716_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
 [![Corpus](https://img.shields.io/badge/designed_against-82_real_projects-6e5494?style=for-the-badge&labelColor=1c1917)](docs/corpus-survey.md)
 [![License](https://img.shields.io/badge/license-MIT-57534e?style=for-the-badge&labelColor=1c1917)](LICENSE)
 
@@ -274,6 +274,13 @@ Every record carries the two sections that are almost always missing:
 
 A decision with no stated cost is a decision nobody argued with. A decision with
 no re-evaluation trigger can never be revisited honestly, only overturned.
+
+Every record also declares **what it governs**, so the question "which rules
+apply to the file I am editing" has an answer that is read rather than guessed:
+
+```yaml
+paths: [scripts/**, docs/schema.md]
+```
 
 ---
 
@@ -661,7 +668,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**697 checks**, dependency-free. Each one drives a hook with the JSON payload
+**716 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -720,7 +727,7 @@ built and thrown away.
 
 > **v0.4.0 — early, and specific about why.**
 >
-> **Covered:** 697 unit checks and a 25-check session replay. Read-only passes
+> **Covered:** 716 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all six skills invoked —

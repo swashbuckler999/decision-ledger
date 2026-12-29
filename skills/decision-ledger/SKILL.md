@@ -166,6 +166,31 @@ the wrong call. "If the data volume drops below 1 GB" or "if the vendor ships a
 streaming API". If you cannot name one, say `No known trigger — treat as
 settled`, which is itself useful information.
 
+### 2b. Say what the record governs — `paths:`
+
+Every record carries `paths:` in its frontmatter: the repo-relative globs the
+decision binds.
+
+```yaml
+paths: [scripts/**, docs/schema.md]
+```
+
+A trailing `/` means everything beneath, so `scripts/` and `scripts/**` are the
+same thing. Several globs are fine; a record that genuinely binds the whole
+project can say `paths: [**]`, and a record about process rather than code can
+say `paths: []` **and say why in its Discussion**.
+
+This is not bookkeeping. It is what the compaction hook reads to tell the next
+session which records govern the files in flight. A record with `paths:` is
+matched exactly; a record without is guessed at from its own text and marked
+as a weak match, which is precisely the guesswork the field exists to end.
+Fill it while you still remember what the decision was about — nobody will
+reconstruct it later from the title. See ADR-0081.
+
+Two things it is not for: it is not a list of files the record *mentions*, and
+it is not a list of files that were edited when it was written. It is what the
+rule applies to from now on.
+
 ### 3. Quote the user verbatim
 
 When the record exists because the user chose, objected or redirected, quote them
