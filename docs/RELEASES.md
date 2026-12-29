@@ -232,6 +232,13 @@ evidence, and both are named here rather than left to be discovered:
   says. The bar is two compactions in a real project with both summaries
   measured from the transcript, the second no larger than the first. That
   measurement has not been made against this version.
+- **Whether a summary actually stops growing.** The fix is judged by running
+  a project to two compactions and measuring both summaries from the
+  transcript; it holds only if the second is not larger than the first. The
+  measured baseline to beat, from a session under 0.3.0: three consecutive
+  summaries of 169,400, 162,134 and 73,374 characters, against 56,955
+  characters of total tool output for the entire session. The result gets a
+  dated record whichever way it goes.
 - **Whether `paths:` makes consulting a mature ledger cheaper.** The target
   is an order-of-magnitude cut in the tokens needed to answer "which decisions
   govern this file, and what do they require", measured on a project with 20

@@ -4692,8 +4692,12 @@ def test_a_record_declares_what_it_governs():
         check("a declared match is listed", "ADR-0001" in out, out[:300])
         check("and is not marked as a guess",
               "ADR-0001  The loader stays sync\n" in out, out[:300])
-        check("a record that declares other paths is excluded even if it names the file",
-              "ADR-0002" not in out, out[:300])
+        # Excluded from the list, but not silently: ADR-0082 surfaces the
+        # disagreement between a declared scope and the record's own text.
+        check("a record that declares other paths is not listed as governing",
+              "ADR-0002  About the docs" not in out, out[:300])
+        check("but the disagreement is surfaced",
+              "possibly mis-declared" in out and "ADR-0002" in out, out[:400])
         check("a record with no paths is still found", "ADR-0003" in out, out[:300])
         check("but marked as a weak match", "ADR-0003" in out and
               out.split("ADR-0003")[1].split("\n")[0].rstrip().endswith("?"),
@@ -4764,6 +4768,83 @@ def test_every_record_template_carries_paths():
           "metadata, not entry text" in over, "not stated")
 
 
+def test_a_mistyped_glob_cannot_produce_silence():
+    """Declared scope excludes the file; the record's own text names it. The
+    disagreement is the output, and it is said even when nothing else
+    matched. Ordering and the cap's total, too. See ADR-0082."""
+    print("\nA mistyped glob cannot produce silence")
+    d = make_repo()
+    try:
+        (d / "src").mkdir()
+        (d / "src" / "loader.py").write_text("x = 1\n", encoding="utf-8")
+        recs = d / "docs" / "project-memory" / "decisions"
+
+        def rec(rid, title, date, globs, body):
+            (recs / f"{rid}-x.md").write_text(
+                f"---\nid: {rid}\ntype: decision\ntitle: {title}\n"
+                f"date: {date}\nstatus: accepted\npaths: [{globs}]\n---\n\n"
+                f"# {rid}\n\n{body}\n", encoding="utf-8")
+
+        rec("ADR-0001", "The loader stays sync", "2026-01-02", "src/**", "No name here.")
+        rec("ADR-0002", "Something about the docs", "2026-05-05", "docs/**",
+            "This one is really about src/loader.py.")
+        rec("ADR-0003", "The loader file itself", "2025-01-01", "src/loader.py", "")
+        commit_all(d)
+        run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+        (d / "src" / "loader.py").write_text("x = 2\n", encoding="utf-8")
+        out, _e, _r = run_hook("pre_compact.py", {"cwd": str(d)})
+
+        check("the record excluded only by its own paths is surfaced",
+              "possibly mis-declared" in out and "ADR-0002" in out, out[:400])
+        check("but it is not listed as governing",
+              "ADR-0002  Something about the docs" not in out, out[:400])
+        body = out.split("Records in force")[1]
+        check("the most specific scope comes first",
+              body.index("ADR-0003") < body.index("ADR-0001"), body[:200])
+
+        # Nothing matches at all, and one record is mis-declared: the case
+        # where silence would be a confident lie.
+        for f in recs.glob("ADR-000[13]-x.md"):
+            f.unlink()
+        out2, _e, _r = run_hook("pre_compact.py", {"cwd": str(d)})
+        check("said even when there is no manifest to put it under",
+              "none could be matched" in out2 and "ADR-0002" in out2, out2[:400])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_manifest_cap_says_what_it_hid():
+    """A silent truncation inside a mechanism built to stop things being lost
+    is the wrong failure mode. See ADR-0082."""
+    print("\nThe manifest cap says what it hid")
+    d = make_repo()
+    try:
+        (d / "src").mkdir()
+        (d / "src" / "loader.py").write_text("x = 1\n", encoding="utf-8")
+        recs = d / "docs" / "project-memory" / "decisions"
+        for i in range(1, 15):
+            rid = f"ADR-{i:04d}"
+            (recs / f"{rid}-x.md").write_text(
+                f"---\nid: {rid}\ntype: decision\ntitle: Rule number {i}\n"
+                f"date: 2026-12-{i:02d}\nstatus: accepted\npaths: [src/**]\n"
+                f"---\n\n# {rid}\n", encoding="utf-8")
+        commit_all(d)
+        run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+        (d / "src" / "loader.py").write_text("x = 2\n", encoding="utf-8")
+        out, _e, _r = run_hook("pre_compact.py", {"cwd": str(d)})
+
+        check("it says how many it showed of how many there were",
+              "showing 12 of 14" in out, out[:600])
+        check("and states the order it applied",
+              "most specific, then newest" in out, out[:600])
+        check("newest first within the group",
+              "ADR-0014" in out and "ADR-0002" not in out, out[:600])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -4815,6 +4896,8 @@ def main():
               test_a_record_declares_what_it_governs,
               test_the_gate_asks_for_paths_and_reports_spent_scopes,
               test_every_record_template_carries_paths,
+              test_a_mistyped_glob_cannot_produce_silence,
+              test_the_manifest_cap_says_what_it_hid,
               test_a_record_without_a_status_is_not_a_decision_in_force,
               test_a_record_title_is_a_single_line,
               test_a_briefing_that_only_grows_is_reported,

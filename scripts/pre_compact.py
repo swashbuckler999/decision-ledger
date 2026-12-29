@@ -90,6 +90,41 @@ def _subjects(files, payload):
     return out
 
 
+def _rank(fm):
+    """Sort key for a manifest row: most specific scope first, then newest.
+
+    Specificity is measured as the glob's wildcard count, so `scripts/a.py`
+    precedes `scripts/**` precedes `**`. A record with no declared scope sorts
+    last within its own group, which is where a guess belongs. See ADR-0082.
+    """
+    globs = L.path_globs(fm) or []
+    stars = min((g.count("*") for g in globs), default=9)
+    date = str(fm.get("date") or "")
+    return (stars, _invert_date(date))
+
+
+def _invert_date(date):
+    """Newest first, without reversing the whole tuple."""
+    try:
+        return tuple(-int(x) for x in date.split("-")[:3])
+    except Exception:
+        return (0, 0, 0)
+
+
+def _suspect_only(suspect):
+    """Nothing matched, but a record's own text names a file in flight.
+
+    Said even when there is no manifest at all: the whole point is that a
+    mistyped glob must not be able to produce silence. See ADR-0082.
+    """
+    if not suspect:
+        return ""
+    return ("Records in force for the work in flight:\n"
+            "  none could be matched. These name a file in flight but their "
+            "`paths:`\n  exclude it, so one of them may be mis-declared: "
+            + ", ".join(sorted(suspect)[:6]) + "\n")
+
+
 def linkage_manifest(payload, files):
     """The records that govern the files this session touched, computed.
 
@@ -126,39 +161,56 @@ def linkage_manifest(payload, files):
         # governs is not a guess and must not be mixed in with ones that are.
         changed = [str(f).replace("\\", "/") for f in files
                    if not L.is_ledger_path(f, payload)]
-        strong, weak = [], []
+        strong, weak, suspect = [], [], []
         for kind in ("adr", "rej", "cr"):
             for p in L.records(kind, payload):
                 fm = L.frontmatter(p) or {}
                 if str(fm.get("status", "")).strip().lower() in ("reversed", "superseded"):
                     continue
                 declared = L.governed_by_paths(fm, changed)
-                if declared is True:
-                    strong.append((fm.get("id") or p.stem, L.title_of(p)))
-                    continue
-                if declared is False:
-                    continue  # it said what it governs, and this is not it
+                rid = fm.get("id") or p.stem
                 try:
                     text = p.read_text(encoding="utf-8", errors="replace").lower()
                 except Exception:
-                    continue
-                if any(s in text for s in subjects):
-                    weak.append((fm.get("id") or p.stem, L.title_of(p)))
+                    text = ""
+                named = any(s in text for s in subjects)
+                if declared is True:
+                    strong.append((_rank(fm), rid, L.title_of(p)))
+                elif declared is False:
+                    # It said what it governs and this is not it -- but its own
+                    # text names a file in flight. A glob is hand-typed and
+                    # therefore fat-fingered; dropping the record silently is
+                    # the one failure this manifest must not have. See
+                    # ADR-0082.
+                    if named:
+                        suspect.append(rid)
+                elif named:
+                    weak.append((_rank(fm), rid, L.title_of(p)))
         if not strong and not weak:
-            return ""
+            return _suspect_only(suspect)
 
-        lines = [f"  {rid}  {title}" for rid, title in strong[:MANIFEST_CAP]]
+        # Ordering is stated rather than incidental: declared matches before
+        # text-matched ones, then the most specific scope, then the newest.
+        # A cap that drops entries silently defeats the point of the manifest,
+        # so the count is printed whenever it bites (ADR-0082).
+        strong.sort()
+        weak.sort()
+        lines = [f"  {rid}  {title}" for _r, rid, title in strong[:MANIFEST_CAP]]
         room = MANIFEST_CAP - len(lines)
         if room > 0 and weak:
-            lines += [f"  {rid}  {title}  ?" for rid, title in weak[:room]]
+            lines += [f"  {rid}  {title}  ?" for _r, rid, title in weak[:room]]
         total = len(strong) + len(weak)
         if total > MANIFEST_CAP:
-            lines.append(f"  ...and {total - MANIFEST_CAP} more; the files "
-                         "touched this session are named in the activity trail")
+            lines.append(f"  (showing {MANIFEST_CAP} of {total}: declared scopes "
+                         "first, then most specific, then newest -- the rest are "
+                         "in INDEX.md)")
         out = ["Records in force for the work in flight:"] + lines
         if weak and room > 0:
             out.append("  ? = this record declares no `paths:`, so it was matched "
                        "on its text; treat it as a lead, not a fact")
+        if suspect:
+            out.append("  possibly mis-declared, and excluded only by its own "
+                       "`paths:`: " + ", ".join(sorted(suspect)[:6]))
 
         stale = L.staleness(L.project_dir(payload), payload)
         if stale and stale[0] >= 7:

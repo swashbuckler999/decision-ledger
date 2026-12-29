@@ -49,7 +49,7 @@ accurate in November and too modest by December.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 716 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 724 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -202,11 +202,23 @@ the user's own words.
    `paths:`.** The review's bar is an order of magnitude on "which decisions
    govern this file and what do they require", on a project with 20+ records.
    Half of that answer needs the `summary:` field, which is held back.
-3. **Measure two compactions against 0.4.0.** The ADR-0077 fix is judged by
-   one thing: run a project to two compactions and measure both summaries from
-   the transcript. It holds only if the second is not larger than the first.
-   Under 0.3.0 it reliably was. Nothing about the fix is proven by reading the
-   brief, and the unit tests only assert that the brief says the right things.
+3. **Measure two compactions against 0.4.0 -- the field test, and it has a
+   baseline.** The ADR-0077 fix is judged by one thing: run a project to two
+   compactions and measure both summaries from the transcript. It holds only
+   if the second is not larger than the first. Under 0.3.0 it reliably was.
+   Nothing about the fix is proven by reading the brief, and the unit tests
+   only assert that the brief says the right things.
+
+   This is a field test rather than an unprovable item. The project the
+   evidence came from compacts, and its 0.3.0 baseline is already measured:
+   three consecutive summaries of 169,400, 162,134 and 73,374 characters,
+   against 56,955 characters of total tool output for the whole session --
+   summaries several times the size of everything the tools had returned,
+   which is the leak in one number. The order is: install 0.4.0 there, let it
+   compact, measure the next summary against those. Write the result into a
+   dated record **either way** -- a summary that does not shrink is the result
+   most worth recording, and the one a later session will otherwise spend a
+   week rediscovering.
 4. **Run the item 4 protocol.** The eight rows in `docs/ROADMAP.md`, now nine:
    row 0 brings the installed copy to the commit under test, because the
    first attempt found it fourteen commits behind and row 1 would have

@@ -218,3 +218,11 @@ carries the reasoning.
 - Backfilling `paths:` across an existing ledger is takeover's job only:
   proposed, approved, one commit, with a diff check that each record file
   gained exactly one frontmatter line (ADR-0081).
+- 2026-12-29 **ADR-0082** A mistyped glob must not be able to produce silence - `docs/project-memory/decisions/ADR-0082-a-mistyped-glob-must-not-be-able-to-produce-sile.md`
+- 2026-12-29 **REJ-0017** Falling back to text matching for a record its own paths exclude - `docs/project-memory/rejections/REJ-0017-falling-back-to-text-matching-for-a-record-its-o.md`
+- Where a record's declared `paths:` exclude a file in flight but its own text
+  names one, the manifest says so instead of dropping it: a hand-typed glob
+  must not be able to produce a confident empty list (ADR-0082, REJ-0017).
+- The manifest's cap states its ordering — declared scopes, then most
+  specific, then newest — and prints `showing 12 of 20` rather than
+  truncating silently (ADR-0082).
