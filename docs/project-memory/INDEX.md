@@ -96,6 +96,7 @@ What was chosen, and why.
 | [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md) | The ledger takes over documentation, or it does not own it | accepted | 2026-12-29 |
 | [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md) | Records declare the paths they govern | accepted | 2026-12-29 |
 | [ADR-0082](decisions/ADR-0082-a-mistyped-glob-must-not-be-able-to-produce-sile.md) | A mistyped glob must not be able to produce silence | accepted | 2026-12-29 |
+| [ADR-0083](decisions/ADR-0083-the-first-measured-compactions-under-the-new-bri.md) | The first measured compactions under the new brief | accepted | 2026-12-29 |
 
 
 ## Rejections
@@ -149,7 +150,7 @@ Every record that touches each topic, from its `tags`.
 - **concurrency** — [ADR-0023](decisions/ADR-0023-serialise-ledger-writes-with-a-lock-file.md), [ADR-0068](decisions/ADR-0068-what-the-external-review-got-right-and-the-one-i.md), [ADR-0074](decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md)
 - **config** — [ADR-0020](decisions/ADR-0020-treat-a-config-of-the-wrong-shape-as-absent.md), [ADR-0046](decisions/ADR-0046-two-defaults-tables-drifted-on-the-briefing-path.md), [ADR-0061](decisions/ADR-0061-every-file-ends-the-adoption-in-exactly-one-of-t.md)
 - **constraints** — [ADR-0052](decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md)
-- **context-cost** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md)
+- **context-cost** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md), [ADR-0083](decisions/ADR-0083-the-first-measured-compactions-under-the-new-bri.md)
 - **continuity** — [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md), [REJ-0012](rejections/REJ-0012-unattended-takeover-on-plugin-update.md), [REJ-0014](rejections/REJ-0014-a-structure-version-line-on-every-session-of-a-h.md)
 - **corpus** — [ADR-0016](decisions/ADR-0016-score-mined-commits-and-cap-the-worklist.md), [ADR-0018](decisions/ADR-0018-recognise-worktrees-and-submodules-as-git.md), [ADR-0022](decisions/ADR-0022-do-not-advise-a-backfill-that-would-find-nothing.md), [ADR-0029](decisions/ADR-0029-trial-the-whole-flow-on-copies-of-real-projects.md), [REJ-0008](rejections/REJ-0008-mine-every-commit-that-states-a-reason.md)
 - **cost** — [REJ-0005](rejections/REJ-0005-run-the-ledger-on-a-cheaper-model.md)
@@ -182,7 +183,7 @@ Every record that touches each topic, from its `tags`.
 - **limitation** — [ADR-0063](decisions/ADR-0063-a-mid-session-install-cannot-be-noticed-from-ins.md)
 - **live-session** — [ADR-0031](decisions/ADR-0031-anchor-every-script-path-the-instructions-give.md), [ADR-0032](decisions/ADR-0032-let-the-script-own-the-changelog-entry.md), [ADR-0033](decisions/ADR-0033-tell-this-sessions-work-from-the-trees-existing-.md), [ADR-0034](decisions/ADR-0034-a-missing-file-is-a-gap-to-report-never-a-stop.md), [ADR-0035](decisions/ADR-0035-a-committed-record-is-still-a-record.md)
 - **live-trial** — [ADR-0026](decisions/ADR-0026-install-the-plugin-and-drive-it-from-the-install.md)
-- **measurement** — [ADR-0071](decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md)
+- **measurement** — [ADR-0071](decisions/ADR-0071-measure-the-context-in-tokens-with-an-estimator-.md), [ADR-0083](decisions/ADR-0083-the-first-measured-compactions-under-the-new-bri.md)
 - **method** — [ADR-0027](decisions/ADR-0027-replay-whole-sessions-not-single-hooks.md)
 - **network** — [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md)
 - **no-git** — [ADR-0047](decisions/ADR-0047-change-detection-stops-depending-on-git.md), [ADR-0050](decisions/ADR-0050-a-session-start-copy-of-the-briefing-so-the-orph.md), [REJ-0010](rejections/REJ-0010-parsing-gitignore-in-the-tree-walk.md)
@@ -195,7 +196,7 @@ Every record that touches each topic, from its `tags`.
 - **performance** — [REJ-0005](rejections/REJ-0005-run-the-ledger-on-a-cheaper-model.md)
 - **plan-mode** — [CR-0003](change-requests/CR-0003-the-activity-trail-records-writes-it-cannot-name.md)
 - **post-tool-use** — [ADR-0049](decisions/ADR-0049-the-activity-trail-is-completed-from-the-tree-no.md)
-- **pre-compact** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md), [ADR-0082](decisions/ADR-0082-a-mistyped-glob-must-not-be-able-to-produce-sile.md), [REJ-0017](rejections/REJ-0017-falling-back-to-text-matching-for-a-record-its-o.md)
+- **pre-compact** — [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md), [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md), [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md), [ADR-0082](decisions/ADR-0082-a-mistyped-glob-must-not-be-able-to-produce-sile.md), [ADR-0083](decisions/ADR-0083-the-first-measured-compactions-under-the-new-bri.md), [REJ-0017](rejections/REJ-0017-falling-back-to-text-matching-for-a-record-its-o.md)
 - **privacy** — [ADR-0021](decisions/ADR-0021-redact-local-machine-references-from-the-repo.md), [ADR-0040](decisions/ADR-0040-tell-users-a-newer-version-exists-without-phonin.md), [ADR-0043](decisions/ADR-0043-keep-outside-paths-out-of-the-activity-trail.md), [ADR-0060](decisions/ADR-0060-ask-github-what-has-been-published-every-four-ho.md), [REJ-0007](rejections/REJ-0007-publishing-the-owners-project-names.md)
 - **published** — [ADR-0021](decisions/ADR-0021-redact-local-machine-references-from-the-repo.md), [ADR-0025](decisions/ADR-0025-a-deterministic-install-page-written-for-agents.md)
 - **publishing** — [ADR-0052](decisions/ADR-0052-ai-attribution-rewritten-out-of-published-history.md)
@@ -314,12 +315,12 @@ Read this before changing or superseding a record: these are the records that al
 | [ADR-0073](decisions/ADR-0073-redact-where-the-plugin-reads-check-where-it-can.md) | ADR-0074 |
 | [ADR-0074](decisions/ADR-0074-lock-the-id-allocation-and-stop-mistaking-conten.md) | ADR-0075 |
 | [ADR-0075](decisions/ADR-0075-name-the-copy-that-is-running-or-the-observation.md) | ADR-0076 |
-| [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md) | ADR-0079 |
+| [ADR-0077](decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md) | ADR-0079, ADR-0083 |
 | [ADR-0078](decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md) | ADR-0079, ADR-0080, ADR-0082, REJ-0012, REJ-0013, REJ-0014, REJ-0015 |
-| [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md) | ADR-0081, ADR-0082 |
+| [ADR-0079](decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md) | ADR-0081, ADR-0082, ADR-0083 |
 | [ADR-0080](decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md) | ADR-0081, REJ-0012, REJ-0013, REJ-0014, REJ-0015, REJ-0016 |
 | [ADR-0081](decisions/ADR-0081-records-declare-the-paths-they-govern.md) | ADR-0082, REJ-0017 |
-| [ADR-0082](decisions/ADR-0082-a-mistyped-glob-must-not-be-able-to-produce-sile.md) | REJ-0017 |
+| [ADR-0082](decisions/ADR-0082-a-mistyped-glob-must-not-be-able-to-produce-sile.md) | ADR-0083, REJ-0017 |
 | [CR-0002](change-requests/CR-0002-adapt-to-projects-that-already-keep-notes.md) | ADR-0009, ADR-0010, REJ-0006 |
 | [REJ-0001](rejections/REJ-0001-hidden-directory-for-project-memory.md) | ADR-0002 |
 | [REJ-0002](rejections/REJ-0002-global-claude-md-mandate-as-enforcement.md) | ADR-0003 |

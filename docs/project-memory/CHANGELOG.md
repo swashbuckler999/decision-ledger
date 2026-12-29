@@ -226,3 +226,8 @@ carries the reasoning.
 - The manifest's cap states its ordering — declared scopes, then most
   specific, then newest — and prints `showing 12 of 20` rather than
   truncating silently (ADR-0082).
+- 2026-12-29 **ADR-0083** The first measured compactions under the new brief - `docs/project-memory/decisions/ADR-0083-the-first-measured-compactions-under-the-new-bri.md`
+- Measured the fix instead of only asserting it: the two consecutive
+  compactions of the session that built it produced summaries of 30,991 then
+  28,699 characters, so the second was not larger than the first. One pair,
+  one project, 7.4% — recorded with its weaknesses (ADR-0083).

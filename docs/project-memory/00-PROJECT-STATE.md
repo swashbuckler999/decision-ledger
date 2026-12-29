@@ -202,12 +202,18 @@ the user's own words.
    `paths:`.** The review's bar is an order of magnitude on "which decisions
    govern this file and what do they require", on a project with 20+ records.
    Half of that answer needs the `summary:` field, which is held back.
-3. **Measure two compactions against 0.4.0 -- the field test, and it has a
-   baseline.** The ADR-0077 fix is judged by one thing: run a project to two
+3. **Measure two compactions against 0.4.0 on a second project -- met once
+   here, not settled (ADR-0083).** The ADR-0077 fix is judged by one thing: run a project to two
    compactions and measure both summaries from the transcript. It holds only
    if the second is not larger than the first. Under 0.3.0 it reliably was.
    Nothing about the fix is proven by reading the brief, and the unit tests
    only assert that the brief says the right things.
+
+   Measured once already, and on this project: 30,991 then 28,699 characters
+   across the two consecutive compactions of the session that built the fix,
+   which ran the code because this checkout is where the hooks load from. The
+   bar is met, by 7.4%, on a sample of one pair -- see ADR-0083 for why that
+   is recorded as met-once rather than settled.
 
    This is a field test rather than an unprovable item. The project the
    evidence came from compacts, and its 0.3.0 baseline is already measured:
