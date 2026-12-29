@@ -173,3 +173,35 @@ carries the reasoning.
 - 2026-12-29 Added: `pre_compact.unrecorded_hint`, which reads how much changed outside the ledger and how much was recorded from the session baseline rather than asking the model to recall it (ADR-0077)
 - 2026-12-29 Moved `changed_this_session` from `stop_gate` into `_ledger`, so the two hooks that ask that question read one implementation (ADR-0077, ADR-0046)
 - 2026-12-29 Released 0.4.0; the field measurement the fix is judged by has not been run yet
+- 2026-12-29 **ADR-0078** Never close a store you cannot redirect - `docs/project-memory/decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md`
+- 2026-12-29 **ADR-0079** The compaction brief computes the linkage manifest - `docs/project-memory/decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md`
+- 2026-12-29 **ADR-0080** The ledger takes over documentation, or it does not own it - `docs/project-memory/decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md`
+- 2026-12-29 **REJ-0012** Unattended takeover on plugin update - `docs/project-memory/rejections/REJ-0012-unattended-takeover-on-plugin-update.md`
+- 2026-12-29 **REJ-0013** Mechanical full backfill of a drift window - `docs/project-memory/rejections/REJ-0013-mechanical-full-backfill-of-a-drift-window.md`
+- 2026-12-29 **REJ-0014** A structure-version line on every session of a healthy project - `docs/project-memory/rejections/REJ-0014-a-structure-version-line-on-every-session-of-a-h.md`
+- 2026-12-29 **REJ-0015** Narrow repair of the routing conflict without takeover - `docs/project-memory/rejections/REJ-0015-narrow-repair-of-the-routing-conflict-without-ta.md`
+- 2026-12-29 **REJ-0016** Rewriting a dated entry to fit the record template - `docs/project-memory/rejections/REJ-0016-rewriting-a-dated-entry-to-fit-the-record-templa.md`
+
+## 2026-12-29
+
+- Adoption refuses to close a store the project's own instruction files still
+  route records at, and offers the exact edit instead (ADR-0078).
+- The briefing names a routing conflict with its file and line, above the
+  project state, and the Stop gate says what it found rather than reporting
+  generically that nothing was recorded (ADR-0078).
+- The briefing reports a quiet ledger as the newest record's age against the
+  commits since it, past seven days and ten commits (ADR-0078).
+- The compaction hook computes the records in force for the files the session
+  touched, instead of asking the model to recall them (ADR-0079).
+- The compaction brief is restructured around the four things a repository
+  cannot give back: linkage, live task state, unrecorded reasoning, negative
+  results (ADR-0079).
+- New `ledger-takeover` skill: survey, plan, ask, one revertible commit, for a
+  project whose ledger exists but is no longer where records land (ADR-0080).
+- `.ledger.json` records a `structure` version; a ledger that matches the
+  installed plugin is told nothing, one that is behind is told once and never
+  migrated unattended (ADR-0080, REJ-0012, REJ-0014).
+- The `decision-ledger` skill's "never rewrite a ledger file you did not
+  create" rule is scoped to ordinary work, with the takeover carved out
+  explicitly, and `ledger-adopt` no longer says the operation does not exist
+  (ADR-0080).

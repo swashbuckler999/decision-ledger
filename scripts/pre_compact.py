@@ -16,32 +16,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _ledger as L  # noqa: E402
 
 INSTRUCTIONS = """\
-Preserve decision reasoning above all else in this summary -- by pointing at
-where it already lives, not by repeating it.
+Four things cannot be recovered by reading this repository. Keep those, and
+point at everything else.
+
+1. LINKAGE -- which records govern the work in flight. A record's id is a
+   pointer, never a retelling.
+{linkage}
+2. LIVE TASK STATE -- what is half-done, what is uncommitted, which command
+   failed, what the next step was going to be. This belongs in no record and
+   is lost completely if this summary drops it.
+3. REASONING NOT YET RECORDED, in full, and ONLY from since the last
+   compaction:
+   - every choice made and the argument that produced it, not the conclusion
+     alone
+   - every option considered and discarded, and the reason it lost
+   - every point where the user objected, corrected course, or changed scope
+   - constraints discovered, and assumptions still unverified
+   Mark each of these UNRECORDED. That label is the next session's first task.
+4. NEGATIVE RESULTS from this session -- what was tried and failed. Usually
+   not a decision, so usually not ledger material, and expensive to
+   rediscover.
 
 Reasoning already written into docs/project-memory/ is carried as its record
-id and path and nothing else: `ADR-0031`, `REJ-0009`,
-docs/project-memory/decisions/ADR-0031-....md. Do not quote it, summarise it,
-or restate its argument. The record is the copy; this summary is not a second
-one. An id costs a few tokens and the argument behind it costs hundreds, and
-whoever reads this summary can open the file.
-
-Keep in full, and ONLY for reasoning produced since the last compaction:
-- every choice made and the argument that produced it, not just the conclusion
-- every option considered and discarded, and the reason it lost
-- every point where the user objected, corrected course, or changed scope
-- constraints discovered, and assumptions still unverified
+id and nothing else. Do not quote it, summarise it, or restate its argument.
+The record is the copy; this summary is not a second one. An id costs a few
+tokens and the argument behind it costs hundreds, and whoever reads this
+summary can open the file.
 
 Anything older than the last compaction is either on disk, and therefore a
 pointer, or it was lost before this hook could reach it. Do not carry forward
 the lists a previous summary built: re-earn every item from this stretch of
 the session alone. Lists that only grow are how this summary comes to cost
 more than the conversation it replaces.
-
-Mark reasoning that is not yet on disk as UNRECORDED where you keep it. That
-label is the next session's first task: write those records, then cite them by
-id. Reasoning only reaches this summary once; once it is in the ledger it
-survives every later compaction for the price of an id.
 
 Drop freely: tool output, file listings, command transcripts, intermediate
 search results, and restatements of code already on disk. Those can be
@@ -60,7 +66,86 @@ later one -- an unrecorded decision is one compaction away from gone.
 """
 
 
-def unrecorded_hint(payload):
+MANIFEST_CAP = 12
+GENERIC_NAMES = {"readme.md", "index.md", "main.py", "__init__.py", "setup.py",
+                 "index.js", "index.ts", "test.py", "makefile", "dockerfile"}
+
+
+def _subjects(files, payload):
+    """The names worth matching records against, from this session's files.
+
+    Full posix paths and their basenames, minus names so generic that every
+    record in the project would match one. A manifest that lists everything
+    says nothing, and costs tokens to say it.
+    """
+    out = set()
+    for f in files:
+        rel = Path(f).as_posix()
+        if L.is_ledger_path(f, payload):
+            continue  # the ledger's own files are not the work in flight
+        out.add(rel.lower())
+        base = Path(f).name.lower()
+        if base and base not in GENERIC_NAMES and len(base) > 4:
+            out.add(base)
+    return out
+
+
+def linkage_manifest(payload, files):
+    """The records that govern the files this session touched, computed.
+
+    The highest value-per-token item a summary can carry, and the one the
+    brief used to ask the model to remember: a project with sixty decisions
+    does not need their content in context, it needs to know that the file
+    being edited right now is constrained by ADR-0019 and REJ-0001. Computed
+    from the records on disk against the paths the session touched, so it is
+    accurate rather than recalled, bounded, and incapable of compounding
+    across compactions. See ADR-0079.
+
+    A manifest is only ever as good as the ledger behind it, so a ledger that
+    has stopped receiving records says so here rather than printing a
+    confident, well-formatted, out-of-date list (ADR-0078).
+
+    Returns "" when there is nothing to say. Every failure is silent: a hook
+    that cannot compute a manifest must still print the brief.
+    """
+    try:
+        if not files:
+            return ""
+        subjects = _subjects(files, payload)
+        if not subjects:
+            return ""
+
+        hits = []
+        for kind in ("adr", "rej", "cr"):
+            for p in L.records(kind, payload):
+                fm = L.frontmatter(p) or {}
+                if str(fm.get("status", "")).strip().lower() in ("reversed", "superseded"):
+                    continue
+                try:
+                    text = p.read_text(encoding="utf-8", errors="replace").lower()
+                except Exception:
+                    continue
+                if any(s in text for s in subjects):
+                    hits.append((fm.get("id") or p.stem, L.title_of(p)))
+        if not hits:
+            return ""
+
+        lines = [f"  {rid}  {title}" for rid, title in hits[:MANIFEST_CAP]]
+        if len(hits) > MANIFEST_CAP:
+            lines.append(f"  ...and {len(hits) - MANIFEST_CAP} more; the files "
+                         "touched this session are named in the activity trail")
+        out = ["Records in force for the work in flight:"] + lines
+
+        stale = L.staleness(L.project_dir(payload), payload)
+        if stale and stale[0] >= 7:
+            out.append(f"  (this ledger's newest record is {stale[0]} days old, so "
+                       "this list may be out of date -- see the briefing)")
+        return "\n".join(out) + "\n"
+    except Exception:
+        return ""
+
+
+def unrecorded_hint(payload, files=None):
     """Say what this session changed and what the ledger actually received.
 
     The brief used to ask the model to recall which reasoning was unrecorded.
@@ -73,8 +158,8 @@ def unrecorded_hint(payload):
     losing the instructions over, so every failure here is silent.
     """
     try:
-        cwd = L.project_dir(payload)
-        files = L.changed_this_session(cwd, payload)
+        if files is None:
+            files = L.changed_this_session(L.project_dir(payload), payload)
         if not files:
             return ""
         outside = [f for f in files if not L.is_ledger_path(f, payload)]
@@ -114,10 +199,21 @@ def body():
             or L.project_scope_enabled(L.project_dir(payload))):
         return
 
-    # The brief, then what this session has and has not recorded, then the
-    # instruction that acts on it. Order matters: the hint is the only part
-    # read off disk, and it is what tells the summary how much it must carry.
-    print(INSTRUCTIONS + unrecorded_hint(payload) + "\n" + FLUSH_FIRST)
+    # The computed manifest first, then the brief that refers to it, then what
+    # this session did and did not record, then the instruction that acts on
+    # it. The manifest leads because it is the part that is true rather than
+    # remembered, and the brief's first item points at it.
+    files = L.changed_this_session(L.project_dir(payload), payload) or []
+    manifest = linkage_manifest(payload, files)
+    linkage = ("   Computed above from the files this session touched; add\n"
+               "   any it missed, by id alone." if manifest else
+               "   None could be computed from the ledger, so name them\n"
+               "   yourself, by id alone.")
+    pieces = [manifest,
+              INSTRUCTIONS.format(linkage=linkage),
+              unrecorded_hint(payload, files),
+              FLUSH_FIRST]
+    print("\n".join(p.strip("\n") for p in pieces if p) + "\n")
 
     if not L.ledger_exists(payload):
         return

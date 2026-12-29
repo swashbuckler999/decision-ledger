@@ -489,6 +489,41 @@ def frozen_warning(cwd, files, payload):
         journey=L.rel_path("journey", payload))
 
 
+ROUTING_MESSAGE = """\
+Records are being routed away from the ledger by a standing instruction:
+
+{lines}
+
+That file is injected every turn and `.ledger.json` is not, so anything
+written this session may have gone to the closed store rather than to the
+ledger. This is not "nothing was recorded" -- decisions may well have been
+written down, in the place the ledger stopped reading. Propose the exact edit
+to the file above, or re-open that store deliberately. See ADR-0078.
+"""
+
+
+def routing_conflict_warning(cwd, payload):
+    """Name the conflict instead of reporting generically that nothing landed.
+
+    The generic nag invites dismissal in exactly this case, because decisions
+    plainly *were* being recorded -- just somewhere the ledger declared
+    closed. A reminder that describes the wrong symptom teaches the reader to
+    distrust the reminder. See ADR-0078.
+
+    Once per session: it is a condition of the repository, not of this turn,
+    and nothing about it changes between turns.
+    """
+    hits = L.routing_conflicts(cwd, payload)
+    if not hits:
+        return None
+    session = str(payload.get("session_id") or "no-session-id")
+    if already_reported(cwd, "last-routing", session, payload):
+        return None
+    lines = "\n".join(f"  {h['file']}:{h['line']}  {h['text']}"
+                      for h in hits[:6])
+    return ROUTING_MESSAGE.format(lines=lines)
+
+
 def unrecorded_warning(cwd, files, payload):
     if files is None:
         return None  # detection unavailable; SessionStart has already said so
@@ -701,6 +736,7 @@ def body():
                             briefing_growth_warning(cwd, payload),
                             context_budget_warning(cwd, payload),
                             reversal_warning(cwd, payload),
+                            routing_conflict_warning(cwd, payload),
                             secret_warning(cwd, files, payload),
                             frozen_warning(cwd, files, payload),
                             unrecorded_warning(cwd, files, payload),

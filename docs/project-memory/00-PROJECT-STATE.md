@@ -22,6 +22,12 @@ and have already failed.
 
 ## Current status
 
+**v0.4.0, not yet released** — the compaction brief that points instead of
+restating and now computes the linkage manifest (ADR-0077, ADR-0079), the
+routing conflict that let a correctly adopted ledger go quiet for three weeks
+(ADR-0078), and `ledger-takeover`, which is the first operation here that
+modifies files it did not create (ADR-0080).
+
 **v0.3.0, released 2026-12-15** — the token budget, the provenance line,
 secret redaction and the concurrency fix (ADR-0071 to ADR-0074), plus the
 versioning rule that got them to anyone's machine (ADR-0076).
@@ -31,12 +37,12 @@ versioning rule that got them to anyone's machine (ADR-0076).
 accurate in November and too modest by December.
 
 - Plugin manifest, marketplace entry and layout — done
-- Five skills: `decision-ledger`, `cold-start`, `wrap-session`,
-  `ledger-adopt`, `ledger-backfill` — done
+- Six skills: `decision-ledger`, `cold-start`, `wrap-session`,
+  `ledger-adopt`, `ledger-backfill`, `ledger-takeover` — done
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 665 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 697 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -160,7 +166,7 @@ accurate in November and too modest by December.
 
 ## How it works, in one paragraph
 
-Five skills carry the protocol and the agent invokes them. Which one applies
+Six skills carry the protocol and the agent invokes them. Which one applies
 depends on what the project already has: `ledger-backfill` for a working
 project with no notes, `ledger-adopt` for one that keeps its own, and
 `decision-ledger` for everything after that. `scan_project.py --propose` says
@@ -173,12 +179,24 @@ the user's own words.
 
 ## Immediate next steps
 
-1. **Measure two compactions against 0.4.0.** The ADR-0077 fix is judged by
+1. **Run a takeover on a genuinely drifted project.** `ledger-takeover`
+   (ADR-0080) is the first operation here that modifies files it did not
+   create, and its three constraints are so far upheld only by the skill's own
+   instructions. The mechanics were exercised end to end on a constructed
+   repository: `git revert` restored the tree byte for byte, `DECISIONS.md`
+   came back md5-identical, a second pass found no conflict and nothing stale,
+   and the next session's briefing went silent on all three warnings. A
+   constructed repository is not the bar. The bar is a real one, with the
+   tree committed first, the revert confirmed, **no dated entry anywhere
+   altered**, a second run that writes nothing, a following session that says
+   nothing about structure, and `.ledger.json` deleted to confirm a human
+   with no tooling can still follow the tree.
+2. **Measure two compactions against 0.4.0.** The ADR-0077 fix is judged by
    one thing: run a project to two compactions and measure both summaries from
    the transcript. It holds only if the second is not larger than the first.
    Under 0.3.0 it reliably was. Nothing about the fix is proven by reading the
    brief, and the unit tests only assert that the brief says the right things.
-2. **Run the item 4 protocol.** The eight rows in `docs/ROADMAP.md`, now nine:
+3. **Run the item 4 protocol.** The eight rows in `docs/ROADMAP.md`, now nine:
    row 0 brings the installed copy to the commit under test, because the
    first attempt found it fourteen commits behind and row 1 would have
    reported a feature missing that was simply not installed (ADR-0075). This
@@ -195,14 +213,14 @@ the user's own words.
    contradicted what this file already said: ADR-0057's handover only fires
    where there is no ledger, all six already had one, and the `no-ledger`
    scratch project is that test.
-3. **Verify 0.2.0 in a real project with existing notes.** Install it
+4. **Verify 0.2.0 in a real project with existing notes.** Install it
    somewhere that already has a changelog, confirm the handover offer appears
    at session start, that it repeats in a second session, and that saying yes
    runs the adoption. The whole of 0.1.1 and 0.1.2's opt-in work passed its
    tests and did nothing in the field; the only check that would have caught
    that is this one.
 4. ~~Run one interactive session.~~ **Done** (ADR-0031). Registration is
-   **verified** — `claude plugin details` reports all five skills and all five
+   **verified** — `claude plugin details` reports all six skills and all five
    hooks, and every hook was driven from the installed copy and behaved
    (ADR-0026). What is still unproven: that the harness *calls* them during a
    real session, and that a skill is ever *chosen* on its own from its

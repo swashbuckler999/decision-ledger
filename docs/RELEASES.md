@@ -47,7 +47,81 @@ Three ways, in increasing order of effort:
 
 ## 0.4.0
 
-**It was growing the context it exists to protect.**
+**Three defects, one of them silent for three weeks.**
+
+### Adoption closed a store it could not redirect
+
+An external report measured a project that adopted the ledger correctly in
+November. Its existing decisions document filled a role the ledger fills
+better, so adoption marked it closed. The project's own `CLAUDE.md` still
+routed decisions to that document -- and `CLAUDE.md` is injected into every
+turn, while `.ledger.json` is read by no runtime code at all.
+
+| | |
+|---|---|
+| Adopted | 25 Nov |
+| Last numbered record | 7 Dec |
+| Decisions still landing in the closed store | daily, for three weeks after |
+| Anything that reported it | nothing |
+
+The index resolved, the hooks fired, the briefing was injected. Every surface
+reported healthy while the ledger received nothing.
+
+**Never close a store you cannot redirect.** Four surfaces now check:
+
+- **At adoption.** The scanner reads every `CLAUDE.md` and `AGENTS.md`,
+  nested ones included, for lines naming a path the proposal would close, and
+  refuses the config until either the exact instruction-file edit is approved
+  or the store is left open read-only.
+- **At session start.** The same check against whatever the config marks
+  frozen, naming the file and the line, above the project state -- because
+  everything below it is stale by an unknown amount while the routing is wrong.
+- **Staleness.** The newest record's age against the commits since it. Past
+  seven days and ten commits the briefing says both numbers. That one line
+  would have caught this on day one, and catches every other cause too.
+- **At the Stop gate.** The conflict is named instead of the generic "nothing
+  was recorded", which invites dismissal when records plainly *were* being
+  written -- somewhere else.
+
+See [ADR-0078](project-memory/decisions/ADR-0078-never-close-a-store-you-cannot-redirect.md).
+
+### Takeover, for the projects already drifted
+
+A detector fixes the next occurrence and nothing for the existing ones, and
+every project adopted under an affected version is already in that state. A
+half-owned ledger produced two stores, contradictory routing and no authority
+anywhere: **partial ownership is worse than either full ownership or none.**
+
+The new `ledger-takeover` skill takes a project's documentation over -- survey
+with numbers, a plan with the exit stated, questions only where the files
+cannot decide, then one revertible commit. Three constraints bound it:
+
+- **A skill, not a hook.** A hook gets one shot at stdout and no reply, so it
+  can never ask a clarifying question. The hooks only detect drift and name
+  the command, which removes the unattended-migration hazard structurally.
+- **Reorganise structure, never rewrite content.** Every dated entry keeps its
+  date and its exact words; an entry that must move, moves whole.
+- **One commit, clean tree, fully revertible.** It refuses a dirty tree, and
+  says `git revert <sha>` undoes the run before you approve it.
+
+Backfill inside a takeover stays opt-in: by default one record pointing at the
+drift window, because mechanically converting a month of entries produces
+volume, not memory.
+
+**Your ledger is not migrated by this update.** `.ledger.json` now records a
+`structure` version. If it matches the installed plugin, the briefing says
+nothing at all -- silence is the correct output for a healthy ledger. If it is
+behind, you are told once, given the command, and left alone. Nothing is
+restructured without you invoking it, and a takeover that finds nothing to
+change writes nothing.
+
+See [ADR-0080](project-memory/decisions/ADR-0080-the-ledger-takes-over-documentation-or-it-does-n.md),
+with REJ-0012 to REJ-0016 recording what was turned down: unattended takeover
+on update, mechanical full backfill, a structure line on every healthy
+session, narrow repair without takeover, and rewriting a dated entry to fit
+the template.
+
+### The compaction brief was growing the context it exists to protect
 
 An external report measured the compaction summaries on a long session in a
 project with a ledger: 169,400 characters, then 162,134, then 73,374 -- about
@@ -91,16 +165,45 @@ reasoning that is *already recorded*:
   squeezed, it means reasoning that belongs in the ledger is still only in the
   conversation.
 
-See [ADR-0077](project-memory/decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md),
-which also records what was rejected -- weakening reasoning preservation, and
+The brief also no longer asks the model to *remember* which records govern
+the work in flight. The hook computes that from the records on disk against
+the files this session touched, and prints it:
+
+```
+Records in force for the work in flight:
+  ADR-0019  The schema ships as a committed migration
+  REJ-0001  Unofficial bridges, rejected
+```
+
+Accurate rather than recalled, bounded by a cap, and incapable of compounding
+across compactions. The remaining prose asks only for the four things no
+repository can give back: linkage the manifest missed, live task state,
+reasoning not yet recorded, and this session's negative results. Where the
+ledger behind it has gone quiet, the manifest says so instead of printing a
+confident, out-of-date list.
+
+See [ADR-0077](project-memory/decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md)
+and [ADR-0079](project-memory/decisions/ADR-0079-the-compaction-brief-computes-the-linkage-manife.md),
+which also record what was rejected -- weakening reasoning preservation, and
 capping the summary by squeezing it rather than by recording more.
 
-**What is not yet proven.** Unit tests can only check that the brief says
-these things. Whether summaries actually stop growing is observable only by
-running a project to two compactions and measuring both from the transcript;
-the bar is that the second summary is not larger than the first. That
-measurement has not been made against this version. Nothing in your ledger
-changes and nothing is migrated.
+### What is not yet proven
+
+Two things in this release are shipped on their design rather than on
+evidence, and both are named here rather than left to be discovered:
+
+- **Whether summaries stop growing.** Unit tests can only check what the brief
+  says. The bar is two compactions in a real project with both summaries
+  measured from the transcript, the second no larger than the first. That
+  measurement has not been made against this version.
+- **Whether a takeover is safe on a genuinely drifted project.** The
+  mechanics were exercised end to end on a constructed repository -- the
+  revert restored the tree byte for byte, no dated entry's text changed, a
+  second pass had nothing to do, and the next session's briefing went silent
+  -- but a constructed repository is not the bar. Running it on a real one is
+  the next thing to do.
+
+Nothing in your ledger is changed or migrated by installing this version.
 
 ---
 

@@ -4336,8 +4336,9 @@ def test_the_compaction_brief_points_instead_of_restating():
         check("tells the summary to cite a record id, not its argument",
               "do not quote it" in low and "record is the copy" in low,
               out[:200])
+        flat = " ".join(low.split())  # the brief is hard-wrapped
         check("bounds what is kept to this stretch of the session",
-              "since the last compaction" in low, out[:200])
+              "since the last compaction" in flat, out[:200])
         check("forbids inheriting the previous summary's lists",
               "carry forward" in low and "re-earn" in low, out[:200])
         check("states a size target", "15,000" in out, out[:200])
@@ -4401,6 +4402,242 @@ def test_the_brief_reads_the_unrecorded_set_off_disk():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_a_closed_store_the_instructions_still_point_at_is_caught():
+    """The authoritative file is the one injected every turn, not the config.
+
+    Measured on a real project: adoption closed its decisions document,
+    CLAUDE.md kept routing decisions to it, and the ledger received nothing
+    for three weeks while every surface reported healthy. See ADR-0078.
+    """
+    print("\nA closed store the instructions still point at")
+    d = make_repo()
+    try:
+        (d / "DECISIONS.md").write_text(
+            "# Decisions\n\n## 2026-11-20 Use Postgres\n\nBecause.\n",
+            encoding="utf-8")
+        (d / "CLAUDE.md").write_text(
+            "# Rules\n\n| Something is chosen or rejected | `DECISIONS.md` |\n",
+            encoding="utf-8")
+        (d / ".ledger.json").write_text(
+            json.dumps({"version": 1, "frozen": ["DECISIONS.md"]}),
+            encoding="utf-8")
+
+        out, _e, rc = run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+        ctx = context_of(out)
+        check("exits 0", rc == 0, str(rc))
+        check("the briefing says an instruction outranks the ledger",
+              "outranks this ledger" in ctx, ctx[:300])
+        check("and names the file and the line", "CLAUDE.md:3" in ctx, ctx[:600])
+        check("above the project state, not below it",
+              ctx.index("outranks this ledger") < ctx.index("## Current state"),
+              ctx[:200])
+
+        sout, _se, _sr = run_hook("stop_gate.py", {"cwd": str(d)})
+        sctx = context_of(sout)
+        check("the Stop gate names the conflict rather than nagging generically",
+              "routed away from the ledger" in sctx, sctx[:300])
+        check("and says this is not 'nothing was recorded'",
+              "not \"nothing was recorded\"" in sctx, sctx[:600])
+
+        # The fix must silence it, or the guard cries wolf forever.
+        (d / "CLAUDE.md").write_text(
+            "# Rules\n\n`DECISIONS.md` is frozen -- records go to the ledger.\n",
+            encoding="utf-8")
+        out2, _e2, _r2 = run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+        check("a line naming the store in order to close it is not a conflict",
+              "outranks this ledger" not in context_of(out2),
+              context_of(out2)[:300])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_adoption_refuses_to_close_a_store_it_cannot_redirect():
+    """The check has to run before the closure, not after. See ADR-0078."""
+    print("\nAdoption will not close a store the instructions point at")
+    d = make_repo(with_ledger=False)
+    try:
+        (d / "DECISIONS.md").write_text(
+            "# Decisions\n\n## 2026-10-01 A\n\nWhy.\n\n## 2026-10-08 B\n\nWhy.\n",
+            encoding="utf-8")
+        (d / "CLAUDE.md").write_text(
+            "# Rules\n\n| chosen or rejected | `DECISIONS.md` |\n", encoding="utf-8")
+        commit_all(d)
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPTS / "scan_project.py"), "--propose", str(d)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        check("exits 0", proc.returncode == 0, str(proc.returncode))
+        check("the review refuses the config as it stands",
+              "ROUTING CONFLICT" in proc.stderr and
+              "DO NOT write this config" in proc.stderr, proc.stderr[-400:])
+        check("and names the offending line",
+              "CLAUDE.md:3" in proc.stderr, proc.stderr[-400:])
+        cfg = json.loads(proc.stdout)
+        check("the config carries the conflict for the skill to act on",
+              any("DECISIONS.md" in c for c in cfg.get("routing_conflicts", [])),
+              str(cfg.get("routing_conflicts")))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_a_quiet_ledger_says_how_quiet_and_a_healthy_one_says_nothing():
+    """Silence is the correct output for a healthy ledger. See ADR-0078."""
+    print("\nStaleness, in commits as well as days")
+    d = make_repo()
+    try:
+        (d / "docs" / "project-memory" / "decisions"
+         / "ADR-0001-old.md").write_text(
+            "---\nid: ADR-0001\ntype: decision\ntitle: Old\n"
+            "date: 2026-01-05\nstatus: accepted\n---\n\n# ADR-0001: Old\n",
+            encoding="utf-8")
+        commit_all(d)
+        for i in range(12):
+            (d / "work.txt").write_text(f"{i}\n", encoding="utf-8")
+            commit_all(d, f"work {i}")
+        ctx = context_of(run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart",
+            "source": "startup"})[0])
+        flat = " ".join(ctx.split())
+        check("says the ledger has gone quiet",
+              "This ledger has gone quiet" in ctx, ctx[:400])
+        check("names the record and both numbers",
+              "ADR-0001" in flat and "13 commits since" in flat, flat[:600])
+
+        e = make_repo()
+        try:
+            (e / "docs" / "project-memory" / "decisions"
+             / "ADR-0001-new.md").write_text(
+                "---\nid: ADR-0001\ntype: decision\ntitle: New\n"
+                f"date: {time.strftime("%Y-%m-%d")}\nstatus: accepted\n---\n\n# ADR-0001: New\n",
+                encoding="utf-8")
+            commit_all(e)
+            ctx2 = context_of(run_hook("session_start.py", {
+                "cwd": str(e), "hook_event_name": "SessionStart",
+                "source": "startup"})[0])
+            check("and says nothing at all to a current ledger",
+                  "gone quiet" not in ctx2, ctx2[:300])
+        finally:
+            shutil.rmtree(e, ignore_errors=True)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_brief_computes_the_linkage_manifest():
+    """Linkage is the one thing worth most per token, and it was being asked
+    for from memory. Compute it from the records instead. See ADR-0079."""
+    print("\nThe compaction brief computes the manifest")
+    d = make_repo()
+    try:
+        (d / "docs" / "project-memory" / "decisions"
+         / "ADR-0019-the-schema-ships-as-a-migration.md").write_text(
+            "---\nid: ADR-0019\ntype: decision\n"
+            "title: The schema ships as a committed migration\n"
+            f"date: {time.strftime("%Y-%m-%d")}\nstatus: accepted\n---\n\n"
+            "# ADR-0019\n\nThis binds `schema_loader.py`.\n", encoding="utf-8")
+        (d / "docs" / "project-memory" / "decisions"
+         / "ADR-0020-unrelated.md").write_text(
+            "---\nid: ADR-0020\ntype: decision\ntitle: Something else\n"
+            f"date: {time.strftime("%Y-%m-%d")}\nstatus: accepted\n---\n\n"
+            "# ADR-0020\n\nAbout the deploy pipeline.\n", encoding="utf-8")
+        commit_all(d)
+        run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+
+        (d / "schema_loader.py").write_text("x = 1\n", encoding="utf-8")
+        out, _e, rc = run_hook("pre_compact.py", {"cwd": str(d)})
+        check("exits 0", rc == 0, str(rc))
+        check("names the record that governs the file touched",
+              "ADR-0019" in out, out[:400])
+        check("with its title, so the id is readable",
+              "committed migration" in out, out[:400])
+        check("and leaves out records about something else",
+              "ADR-0020" not in out, out[:400])
+        check("the brief points at the computed list",
+              "Computed above" in out, out[:600])
+        check("the manifest comes before the brief that refers to it",
+              out.index("ADR-0019") < out.index("LINKAGE"), out[:200])
+
+        e = make_repo()
+        try:
+            run_hook("session_start.py", {
+                "cwd": str(e), "hook_event_name": "SessionStart",
+                "source": "startup"})
+            (e / "nothing_matches.py").write_text("y = 2\n", encoding="utf-8")
+            out2, _e2, _r2 = run_hook("pre_compact.py", {"cwd": str(e)})
+            check("with nothing to compute it asks for linkage by id instead",
+                  "None could be computed" in out2 and
+                  "Records in force" not in out2, out2[:600])
+        finally:
+            shutil.rmtree(e, ignore_errors=True)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_a_ledger_behind_the_installed_layout_is_told_once():
+    """An update never restructures. It says so once and stops. See ADR-0080."""
+    print("\nStructure version")
+    d = make_repo()
+    try:
+        (d / ".ledger.json").write_text(
+            json.dumps({"version": 1, "structure": 1}), encoding="utf-8")
+        ctx = context_of(run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart",
+            "source": "startup"})[0])
+        check("says the ledger predates the installed layout",
+              "predates the installed layout" in ctx, ctx[:400])
+        check("names the takeover skill", "ledger-takeover" in ctx, ctx[:600])
+        check("and says nothing has been changed or blocked",
+              "Nothing has been changed" in ctx, ctx[:600])
+
+        ctx2 = context_of(run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart",
+            "source": "startup"})[0])
+        check("said once, not once per session",
+              "predates the installed layout" not in ctx2, ctx2[:300])
+
+        e = make_repo()
+        try:
+            sys.path.insert(0, str(SCRIPTS))
+            import _ledger as Lmod
+            (e / ".ledger.json").write_text(
+                json.dumps({"version": 1,
+                            "structure": Lmod.STRUCTURE_VERSION}),
+                encoding="utf-8")
+            ctx3 = context_of(run_hook("session_start.py", {
+                "cwd": str(e), "hook_event_name": "SessionStart",
+                "source": "startup"})[0])
+            check("a current ledger is told nothing about structure",
+                  "structure" not in ctx3.lower(), ctx3[:300])
+        finally:
+            shutil.rmtree(e, ignore_errors=True)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_never_rewrite_rule_and_takeover_do_not_contradict():
+    """Shipping both rules unreconciled leaves the next session to guess which
+    one binds. See ADR-0080."""
+    print("\nThe rewrite rule is scoped, not contradicted")
+    skills = ROOT / "skills"
+    core = (skills / "decision-ledger" / "SKILL.md").read_text(encoding="utf-8")
+    check("the rule names the scope it actually has",
+          "during\nordinary work" in core or "during ordinary work" in core,
+          core[:200])
+    check("and names the one operation carved out of it",
+          "ledger-takeover" in core, "no mention")
+    adopt = (skills / "ledger-adopt" / "SKILL.md").read_text(encoding="utf-8")
+    check("adoption no longer says the operation does not exist",
+          "deliberately not built" not in adopt, "stale line still there")
+    over = (skills / "ledger-takeover" / "SKILL.md").read_text(encoding="utf-8")
+    check("takeover states the structure-not-content rule",
+          "Never rewrite CONTENT" in over, over[:200])
+    check("takeover refuses a dirty tree",
+          "git status --porcelain" in over, "no refusal step")
+    check("and promises one revertible commit",
+          "git revert" in over, "no exit stated")
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -4443,6 +4680,12 @@ def main():
               test_pre_compact_speaks_only_where_the_project_asked_for_it,
               test_the_compaction_brief_points_instead_of_restating,
               test_the_brief_reads_the_unrecorded_set_off_disk,
+              test_the_brief_computes_the_linkage_manifest,
+              test_a_closed_store_the_instructions_still_point_at_is_caught,
+              test_adoption_refuses_to_close_a_store_it_cannot_redirect,
+              test_a_quiet_ledger_says_how_quiet_and_a_healthy_one_says_nothing,
+              test_a_ledger_behind_the_installed_layout_is_told_once,
+              test_the_never_rewrite_rule_and_takeover_do_not_contradict,
               test_a_record_without_a_status_is_not_a_decision_in_force,
               test_a_record_title_is_a_single_line,
               test_a_briefing_that_only_grows_is_reported,

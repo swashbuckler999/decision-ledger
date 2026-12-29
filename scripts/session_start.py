@@ -447,12 +447,119 @@ PROVENANCE = (
 )
 
 
+CONFLICT_HEADING = "## A standing instruction outranks this ledger"
+
+CONFLICT_MESSAGE = """\
+These lines route records at a store the ledger has closed:
+
+{lines}
+
+An instruction file is injected into every turn and `.ledger.json` is not, so
+the instruction wins and the ledger silently receives nothing. Do not work
+around it by writing to the closed store. Fix the routing -- propose the exact
+edit to the file above and let the user approve it -- or say the ledger should
+re-open that store. Where the drift is wider than one line, the
+`ledger-takeover` skill does the whole of it as one revertible commit. Until
+one of those happens, treat every record you write as at risk of going to the
+wrong place.
+"""
+
+# A ledger that has gone quiet while the repository has not. Silence is the
+# correct output for a healthy ledger -- a line every session telling a
+# well-maintained project that it is fine is noise, and noise is how real
+# warnings get ignored -- so this speaks only past both thresholds.
+STALE_DAYS = 7
+STALE_COMMITS = 10
+
+STALE_MESSAGE = """\
+The newest record is {days} days old ({rid}) and there have been {commits}
+commits since. Either this project has made no decisions in that time, which
+is possible, or its reasoning is being written somewhere the ledger does not
+read. Check where records have actually been landing before adding to them.
+If they have been landing elsewhere, the `ledger-takeover` skill surveys that
+and brings it across; do not reorganise anything by hand mid-task.
+"""
+
+
+def conflict_context(root, payload):
+    """The briefing's loudest section, and the cheapest one to compute.
+
+    Placed above the state rather than below it: everything further down is
+    read as the project's reasoning, and if the routing is broken then what is
+    further down is stale by an unknown amount. See ADR-0078.
+    """
+    hits = L.routing_conflicts(root, payload)
+    if not hits:
+        return []
+    lines = "\n".join(
+        f"  {h['file']}:{h['line']}  {h['text']}" for h in hits[:8])
+    extra = (f"\n  ...and {len(hits) - 8} more" if len(hits) > 8 else "")
+    return [CONFLICT_HEADING, "",
+            CONFLICT_MESSAGE.format(lines=lines + extra), ""]
+
+
+def staleness_context(root, payload):
+    """Say the ledger has gone quiet, with the two numbers that show it."""
+    found = L.staleness(root, payload)
+    if not found:
+        return []
+    days, commits, path = found
+    if days < STALE_DAYS or commits < STALE_COMMITS:
+        return []
+    rid = (L.frontmatter(path) or {}).get("id") or Path(path).stem
+    return ["## This ledger has gone quiet", "",
+            STALE_MESSAGE.format(days=days, commits=commits, rid=rid), ""]
+
+
+STRUCTURE_MESSAGE = """\
+This ledger is arranged for structure version {have}; the installed plugin
+expects {want}. Nothing has been changed and nothing is blocked -- an update
+never restructures a project on its own, and a hook cannot ask you a question.
+
+To bring it across, run the `ledger-takeover` skill. It surveys what is here,
+shows a plan, asks only what the files cannot settle, and makes the whole
+change as one revertible commit. On a ledger that needs nothing it writes
+nothing and says so.
+"""
+
+
+def structure_context(root, payload):
+    """Say once that this ledger predates the installed layout, then stop.
+
+    Said once per project per structure version, not once per session: the
+    condition does not change between sessions and a line that repeats is a
+    line that gets skipped. Never migrates anything -- an update that
+    restructures a project unattended is the hazard this whole design exists
+    to avoid, and making the migration a user-invoked skill removes it
+    structurally rather than by policy. See ADR-0080.
+    """
+    behind = L.structure_behind(payload)
+    if not behind:
+        return []  # silence is the correct output for a healthy ledger
+    have, want = behind
+    sd = L.state_dir(root, payload)
+    if sd is not None:
+        stamp = sd / "ledger-structure-notice"
+        try:
+            if stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == str(want):
+                return []
+            stamp.write_text(str(want), encoding="utf-8")
+        except OSError:
+            pass  # saying it twice beats not saying it at all
+    return ["## This ledger predates the installed layout", "",
+            STRUCTURE_MESSAGE.format(have=have, want=want), ""]
+
+
 def body():
     payload = L.read_hook_input()
     if not L.ledger_exists(payload):
         return not_opted_in(payload)
 
+    root = L.project_dir(payload)
     parts = ["# Project memory (decision-ledger)", "", PROVENANCE, ""]
+    parts += conflict_context(root, payload)
+    parts += staleness_context(root, payload)
+    parts += structure_context(root, payload)
 
     # No limit unless the project set one; the second value says which, and
     # that decides whether a cut is worth telling a person about.

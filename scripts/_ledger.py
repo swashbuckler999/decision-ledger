@@ -946,6 +946,197 @@ def read_session_baseline(cwd, payload=None, source=None):
     return {"paths": data if isinstance(data, dict) else {}, "head": None}
 
 
+# --- Instruction files that can outrank the ledger ------------------------
+#
+# A project's CLAUDE.md is injected into every turn and is the user's own
+# standing instruction. `.ledger.json` is a config file nothing reads aloud.
+# So when adoption closed a project's existing decisions log and left
+# CLAUDE.md routing decisions to it, the hard rule won every time: the ledger
+# received nothing for three weeks while decisions landed daily in the closed
+# file, and every surface still reported healthy. The principle that came out
+# of it -- never close a store you cannot redirect -- needs the conflict to be
+# detectable, which is what this section is for. See ADR-0078.
+
+# --- Structure version ----------------------------------------------------
+#
+# The format version says how `.ledger.json` is shaped. This says how the
+# *tree* is arranged, and it moves only when a plugin release needs an
+# existing ledger reorganised. An update must never restructure anything on
+# its own, so this is a number the hooks compare and report -- never act on.
+# See ADR-0080.
+#
+#   1  everything up to 0.3.0: no `structure` key, folders as ledger-adopt
+#      and the decision-ledger skill left them.
+#   2  0.4.0: the same tree, plus the guarantee that a takeover run has
+#      checked the routing, the staleness and the store layout against each
+#      other (ADR-0078) and found them consistent.
+STRUCTURE_VERSION = 2
+
+
+def ledger_structure(payload=None):
+    """The structure version this project's ledger was last arranged for."""
+    try:
+        return int(config(payload).get("structure") or 1)
+    except (TypeError, ValueError):
+        return 1
+
+
+def structure_behind(payload=None):
+    """(have, want) when this ledger predates the running plugin's layout.
+
+    Returns None when they match, which is the common case and the one that
+    must stay silent: a line every session telling a well-maintained project
+    that it is fine is noise, and noise is how real warnings get ignored.
+    """
+    have = ledger_structure(payload)
+    if have >= STRUCTURE_VERSION:
+        return None
+    return have, STRUCTURE_VERSION
+
+
+INSTRUCTION_NAMES = ("CLAUDE.md", "AGENTS.md")
+INSTRUCTION_FILE_CAP = 40
+
+# A line that names a closed store in order to say it is closed is not a
+# conflict, it is the fix. Without this, a project that documented the
+# closure correctly would be reported as broken forever -- a guard that cries
+# wolf, which REJ-0004 exists to avoid. The cost is the inverse: a routing row
+# whose text happens to carry one of these words is missed.
+CLOSURE_WORDS = ("frozen", "closed", "historical", "no longer", "do not write",
+                 "don't write", "superseded", "read-only", "read only",
+                 "archive", "legacy", "retired")
+
+
+def instruction_files(root):
+    """Every CLAUDE.md / AGENTS.md in the project, nested ones included.
+
+    Nested ones count: Claude Code loads the one nearest the file being
+    edited, so a routing table three directories down outranks the root for
+    work in that subtree.
+    """
+    root = Path(root)
+    out = []
+    try:
+        for dirpath, dirnames, filenames in os.walk(root, onerror=None):
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+            for name in sorted(filenames):
+                if name in INSTRUCTION_NAMES:
+                    out.append(Path(dirpath) / name)
+                    if len(out) >= INSTRUCTION_FILE_CAP:
+                        return out
+    except Exception:
+        return out
+    return out
+
+
+def routing_conflicts(root, payload=None, targets=None):
+    """Instruction lines still routing records at a store the ledger closed.
+
+    `targets` are repo-relative paths; it defaults to whatever `.ledger.json`
+    marks frozen. The adoption path passes the store it is about to close,
+    because at that moment the config does not say so yet -- which is the
+    whole point: the check has to run *before* the closure, not after.
+
+    Returns [{"file", "line", "text", "target"}], newest-shallowest first. An
+    empty list means no conflict was found, which is not the same as none
+    existing: this matches on the store's file name, so a routing rule that
+    names it some other way is missed.
+    """
+    root = Path(root)
+    if targets is None:
+        targets = frozen_paths(payload)
+    names = {}
+    for t in targets:
+        base = Path(t).name
+        if base:
+            names.setdefault(base.lower(), Path(t).as_posix())
+    if not names:
+        return []
+
+    out = []
+    for path in instruction_files(root):
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except Exception:
+            continue
+        try:
+            rel = path.relative_to(root).as_posix()
+        except ValueError:
+            rel = path.name
+        for n, text in enumerate(lines, start=1):
+            low = text.lower()
+            if any(w in low for w in CLOSURE_WORDS):
+                continue
+            for base, target in names.items():
+                if base in low:
+                    out.append({"file": rel, "line": n,
+                                "text": text.strip()[:160], "target": target})
+                    break
+    return out
+
+
+def newest_record(payload=None):
+    """(date string, Path) of the most recently dated record, or (None, None).
+
+    The record's own frontmatter date, not its mtime: a fresh clone resets
+    every mtime, and staleness measured from a clone would read as zero on
+    exactly the machine that just arrived and needs to know.
+    """
+    best_date, best_path = None, None
+    for kind in ("adr", "rej", "cr"):
+        for p in records(kind, payload):
+            d = (frontmatter(p) or {}).get("date")
+            if not isinstance(d, str) or not d.strip():
+                continue
+            d = d.strip()[:10]
+            if best_date is None or d > best_date:
+                best_date, best_path = d, p
+    return best_date, best_path
+
+
+def commits_since(cwd, date_str):
+    """How many commits land on or after `date_str`, or None without git."""
+    import subprocess
+    if not date_str:
+        return None
+    try:
+        out = subprocess.run(
+            ["git", "rev-list", "--count", f"--since={date_str} 00:00", "HEAD"],
+            cwd=str(cwd), capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=10)
+    except Exception:
+        return None
+    if out.returncode != 0:
+        return None
+    try:
+        return int(out.stdout.strip())
+    except ValueError:
+        return None
+
+
+def staleness(cwd, payload=None):
+    """(days, commits, record_path) when the ledger has gone quiet, else None.
+
+    A ledger whose newest record is far older than the repository's newest
+    commit is a fact the plugin can compute, and the external report that
+    found the routing conflict pointed out that this one line would have
+    caught it on day one -- and catches every other cause of staleness too,
+    including the ones nobody has thought of yet. See ADR-0078.
+    """
+    date_str, path = newest_record(payload)
+    if not date_str:
+        return None
+    try:
+        then = datetime.strptime(date_str, "%Y-%m-%d")
+    except ValueError:
+        return None
+    days = (datetime.now() - then).days
+    n = commits_since(cwd, date_str)
+    if n is None:
+        return None
+    return days, n, path
+
+
 def changed_this_session(cwd, payload=None):
     """What this session changed -- not everything the tree is carrying.
 

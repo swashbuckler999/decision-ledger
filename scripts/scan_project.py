@@ -555,6 +555,32 @@ def propose(root):
             "body of knowledge. Ask the user about each, then write it into "
             "the config. See ADR-0061.")
 
+    # Never close a store you cannot redirect. Closing a file the project's
+    # own CLAUDE.md still routes records at produces two stores with
+    # contradictory instructions, and puts the authoritative one on the losing
+    # side: the instruction file is injected every turn, `.ledger.json` is read
+    # by nobody. Measured on a real project, the ledger then received nothing
+    # for three weeks while decisions landed daily in the closed file, with
+    # every surface still reporting healthy. Checked here, before the config is
+    # written, because afterwards the closure is already a fact. See ADR-0078.
+    closing = list(cfg.get("frozen") or []) + list(cfg.get("backfilled") or [])
+    conflicts = L.routing_conflicts(root, targets=closing) if closing else []
+    if conflicts:
+        cfg["routing_conflicts"] = [
+            f"{h['file']}:{h['line']} -> {h['target']}" for h in conflicts]
+        shown = "\n".join(
+            f"        {h['file']}:{h['line']}  {h['text']}" for h in conflicts[:8])
+        review.append(
+            "ROUTING CONFLICT. This adoption would close a store the "
+            "project's own instructions still point at:\n" + shown + "\n"
+            "      An instruction file is injected into every turn and "
+            "`.ledger.json` is not, so the instruction wins and the ledger "
+            "receives nothing -- silently, while every surface reports "
+            "healthy. DO NOT write this config as it stands. Either propose "
+            "the exact edit to the file above and have the user approve it, "
+            "or adopt that store read-only and leave it open. Never close a "
+            "store you cannot redirect. See ADR-0078.")
+
     return cfg, review
 
 

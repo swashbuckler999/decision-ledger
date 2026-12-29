@@ -41,8 +41,22 @@ Someone may already be keeping these files. A project you are installed into
 may have its own `CHANGELOG.md`, its own `JOURNEY.md`, its own conventions,
 maintained by hand over years.
 
-**Never rewrite a ledger file you did not create in this session.** Add to the
-end of it, matching the style already there.
+**Never rewrite a ledger file you did not create in this session, during
+ordinary work.** Add to the end of it, matching the style already there.
+
+The scope of that rule is deliberate and it is the whole of it: this skill,
+`wrap-session`, and every hook run **while work is going on** must never
+restructure the project's notes. Unattended, incidental rewriting during
+ordinary work is what the rule exists to stop, and that stays absolutely
+right.
+
+It is not a prohibition on the project's documentation ever being
+reorganised. There is exactly one operation that may do that -- the
+`ledger-takeover` skill, which the user invokes deliberately, which refuses to
+run against a dirty tree, which shows its plan and asks before touching
+anything, which moves entries **whole** without altering a word of any dated
+entry, and which lands as one revertible commit. Nothing else, ever, and never
+from a hook or an update. See ADR-0080.
 
 **If the file does not exist yet, create it.** The rule protects content that
 exists; there is nothing to preserve in a file that is not there. A new

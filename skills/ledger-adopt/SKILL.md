@@ -32,10 +32,11 @@ A project that has kept notes for years has more to lose than one starting
 fresh, and it is also the project where this is worth the most. Your job is to
 fit the ledger around what exists, not to replace it.
 
-**Nothing is moved, renamed, reformatted or rewritten. Ever.** The output of
-this skill is one new config file and some new directories. If you find
-yourself about to restructure someone's changelog, stop — that is the migrate
-operation, and it is deliberately not built.
+**Nothing is moved, renamed, reformatted or rewritten by this skill. Ever.**
+Its output is one new config file and some new directories. If you find
+yourself about to restructure someone's changelog, stop — that is the
+`ledger-takeover` skill, which the user invokes deliberately, and it is not
+part of adoption.
 
 ## 1. Run the scanner. Do not do this by eye.
 
@@ -158,6 +159,37 @@ Three rules that hold in every case:
   historical record.
 
 - `index` — generated; never point it at a hand-written index.
+
+## 2b. Never close a store you cannot redirect
+
+Before any file is marked `frozen` or `backfilled`, check what the project's
+own instructions say about it. The scanner does this for you and reports
+`ROUTING CONFLICT` with the file and line; it also writes a
+`routing_conflicts` key into the proposed config.
+
+This is not a formality. A project's `CLAUDE.md` is injected into **every
+turn** and is the user's own standing instruction. `.ledger.json` is a config
+file read by no runtime code. Close a store the instructions still point at
+and the instruction wins: a real project adopted correctly, had its decisions
+log closed, and then received **nothing for three weeks** while decisions
+landed in the closed file daily — index resolving, hooks firing, briefing
+present, every surface reporting healthy. See ADR-0078.
+
+So where the scanner reports a conflict, do one of exactly two things, and say
+which in the plan:
+
+1. **Redirect it.** Show the user the precise edit to their instruction file —
+   the current line, and the line that replaces it, pointing at the ledger's
+   own path — and let them approve it. Do not edit an instruction file without
+   approval; it is theirs, and in most projects it is the most carefully
+   maintained file they have.
+2. **Leave it open.** Adopt that store read-only: do not close it, and record
+   in the plan that it stays live. A store the ledger reads but does not write
+   is honest. A store the ledger declares closed while the project keeps
+   writing to it is a silent failure.
+
+Never a third thing, and never silently. If the user approves neither, the
+adoption is not finished — say so rather than writing the config.
 
 ## 3. Say the whole plan out loud, then wait
 
