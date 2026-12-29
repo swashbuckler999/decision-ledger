@@ -4311,6 +4311,96 @@ def test_concurrency_matrix():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_the_compaction_brief_points_instead_of_restating():
+    """The brief grew the context it exists to protect.
+
+    `INSTRUCTIONS` asked for reasoning to be kept "in full", with no time
+    bound and no exemption for reasoning already in the ledger. So each
+    summary restated the ledger and inherited the previous summary's lists:
+    measured at 169,400 / 162,134 / 73,374 characters over three compactions
+    in one session, against 56,955 characters of total tool output. The
+    better the ledger, the more redundant the summary. See ADR-0077.
+
+    These assertions are on the brief's text, which is all a unit test can
+    reach -- whether the summaries actually stop growing is only observable
+    by running a project to two compactions and measuring both.
+    """
+    print("\nThe compaction brief")
+    d = make_repo()
+    try:
+        out, _err, rc = run_hook("pre_compact.py", {
+            "cwd": str(d), "hook_event_name": "PreCompact", "trigger": "manual"})
+        check("exits 0", rc == 0, str(rc))
+        low = out.lower()
+
+        check("tells the summary to cite a record id, not its argument",
+              "do not quote it" in low and "record is the copy" in low,
+              out[:200])
+        check("bounds what is kept to this stretch of the session",
+              "since the last compaction" in low, out[:200])
+        check("forbids inheriting the previous summary's lists",
+              "carry forward" in low and "re-earn" in low, out[:200])
+        check("states a size target", "15,000" in out, out[:200])
+        check("and says overflow means unrecorded reasoning, not verbosity",
+              "not a reason to squeeze" in low, out[:200])
+        check("asks for unrecorded reasoning to be labelled",
+              "UNRECORDED" in out, out[:200])
+        check("puts the flush before the next task, not after it",
+              "before continuing work after compaction" in low
+              and "after compaction, before continuing work" not in low,
+              out[:200])
+        check("no longer asks for anything already on disk to be kept in full",
+              "anything agreed but not yet written" not in low, out[:200])
+        check("stays well inside the 10k instruction cap",
+              len(out) < 6000, f"len={len(out)}")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_the_brief_reads_the_unrecorded_set_off_disk():
+    """Asking the model to recall what is unrecorded is the expensive way.
+
+    The hook answers the same question the Stop gate does, from the same
+    baseline, and the answer bounds what the summary has to carry. A session
+    that recorded nothing is told so plainly: there, the summary is the only
+    copy. See ADR-0077.
+    """
+    print("\nThe brief names what the ledger received")
+    d = make_repo()
+    try:
+        run_hook("session_start.py", {
+            "cwd": str(d), "hook_event_name": "SessionStart", "source": "startup"})
+
+        (d / "engine.py").write_text("x = 1\n", encoding="utf-8")
+        out, _e, _r = run_hook("pre_compact.py", {"cwd": str(d)})
+        flat = " ".join(out.split())  # the brief is hard-wrapped; assert on words
+        check("says a session with no records is the only copy",
+              "wrote no records" in flat and "only copy" in flat, out[-400:])
+
+        (d / "docs" / "project-memory" / "decisions"
+         / "ADR-0001-pick-a-thing.md").write_text(
+            "---\nid: ADR-0001\ntype: decision\ntitle: Pick a thing\n"
+            "status: accepted\n---\n\n# ADR-0001\n", encoding="utf-8")
+        out2, _e2, _r2 = run_hook("pre_compact.py", {"cwd": str(d)})
+        flat2 = " ".join(out2.split()).lower()
+        check("and tells a session that did record to cite by id",
+              "record file(s)" in flat2 and "cite those by id" in flat2,
+              out2[-400:])
+
+        e = make_repo()
+        try:
+            run_hook("session_start.py", {
+                "cwd": str(e), "hook_event_name": "SessionStart",
+                "source": "startup"})
+            out3, _e3, _r3 = run_hook("pre_compact.py", {"cwd": str(e)})
+            check("and says nothing where no project file changed",
+                  "wrote no records" not in out3, out3[-200:])
+        finally:
+            shutil.rmtree(e, ignore_errors=True)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     print("decision-ledger hook tests")
     before = _own_ledger_fingerprint()
@@ -4351,6 +4441,8 @@ def main():
               test_the_index_has_a_subject_index_and_back_references,
               test_the_default_ledger_path_cannot_leave_the_project,
               test_pre_compact_speaks_only_where_the_project_asked_for_it,
+              test_the_compaction_brief_points_instead_of_restating,
+              test_the_brief_reads_the_unrecorded_set_off_disk,
               test_a_record_without_a_status_is_not_a_decision_in_force,
               test_a_record_title_is_a_single_line,
               test_a_briefing_that_only_grows_is_reported,

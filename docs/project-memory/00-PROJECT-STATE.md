@@ -1,6 +1,6 @@
 # Project state
 
-**Updated:** 2026-12-15
+**Updated:** 2026-12-29
 
 Read this first. It is a compaction of what is true now, not a history and not
 a log: it is rewritten rather than appended to, and every claim in it either
@@ -36,7 +36,7 @@ accurate in November and too modest by December.
 - A continuity note for accounts without the plugin — done (ADR-0054)
 - Five hooks: SessionStart, PreCompact, PostToolUse, Stop, UserPromptSubmit — done
 - Record scaffolding and index generation scripts — done
-- Tests — 652 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
+- Tests — 665 unit checks (`tests/test_hooks.py`), a 25-check twelve-turn
   session replay (`tests/simulate_session.py`), no model needed, and
   `tests/check_manifest_warnings.py`, the manifest gate, which needs the
   `claude` CLI (ADR-0056).
@@ -145,6 +145,17 @@ accurate in November and too modest by December.
   reported to the agent as having stopped being a compaction (ADR-0070,
   building the mechanism ADR-0066 deferred). Raised by the user, who observed
   the file was being truncated and appended to rather than briefed
+- **The PreCompact brief was growing the context it exists to protect.** An
+  external report measured one session's three summaries at 169,400 / 162,134
+  / 73,374 characters against 56,955 characters of total tool output: the
+  summaries were three times the size of everything they summarised, so the
+  session resumed three-quarters full and compacting again freed nothing. The
+  brief asked for reasoning to be kept in full with no time bound and no
+  exemption for what the ledger already held, so each summary restated the
+  records and inherited the last one's lists. The damage scaled with the habit
+  the plugin exists to encourage. Fixed in 0.4.0 (ADR-0077); **the field
+  measurement that would prove it -- two compactions, second summary no larger
+  than the first -- has not been run**
 - Published — **yes**, https://github.com/swashbuckler999/decision-ledger (public)
 
 ## How it works, in one paragraph
@@ -162,7 +173,12 @@ the user's own words.
 
 ## Immediate next steps
 
-1. **Run the item 4 protocol.** The eight rows in `docs/ROADMAP.md`, now nine:
+1. **Measure two compactions against 0.4.0.** The ADR-0077 fix is judged by
+   one thing: run a project to two compactions and measure both summaries from
+   the transcript. It holds only if the second is not larger than the first.
+   Under 0.3.0 it reliably was. Nothing about the fix is proven by reading the
+   brief, and the unit tests only assert that the brief says the right things.
+2. **Run the item 4 protocol.** The eight rows in `docs/ROADMAP.md`, now nine:
    row 0 brings the installed copy to the commit under test, because the
    first attempt found it fourteen commits behind and row 1 would have
    reported a feature missing that was simply not installed (ADR-0075). This
@@ -179,21 +195,21 @@ the user's own words.
    contradicted what this file already said: ADR-0057's handover only fires
    where there is no ledger, all six already had one, and the `no-ledger`
    scratch project is that test.
-2. **Verify 0.2.0 in a real project with existing notes.** Install it
+3. **Verify 0.2.0 in a real project with existing notes.** Install it
    somewhere that already has a changelog, confirm the handover offer appears
    at session start, that it repeats in a second session, and that saying yes
    runs the adoption. The whole of 0.1.1 and 0.1.2's opt-in work passed its
    tests and did nothing in the field; the only check that would have caught
    that is this one.
-3. ~~Run one interactive session.~~ **Done** (ADR-0031). Registration is
+4. ~~Run one interactive session.~~ **Done** (ADR-0031). Registration is
    **verified** — `claude plugin details` reports all five skills and all five
    hooks, and every hook was driven from the installed copy and behaved
    (ADR-0026). What is still unproven: that the harness *calls* them during a
    real session, and that a skill is ever *chosen* on its own from its
    `when_to_use`. A skill nobody invokes is invisible and no test here can
    detect it.
-4. Judge the Stop and UserPromptSubmit hooks on noise — tune or drop
-5. Consider submitting to Anthropic's plugin directory once it has real use
+5. Judge the Stop and UserPromptSubmit hooks on noise — tune or drop
+6. Consider submitting to Anthropic's plugin directory once it has real use
    behind it — claude.ai/settings/plugins/submit
 
 ## Open questions

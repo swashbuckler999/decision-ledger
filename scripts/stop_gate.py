@@ -372,15 +372,12 @@ def changed_files(cwd, payload=None):
     Detection no longer requires git: without it the project is walked and
     fingerprinted directly. Returns None only when nothing at all can be
     told, and the caller no longer goes quiet in that case.
+
+    The mechanism moved to `_ledger.changed_this_session` when PreCompact
+    needed the same answer (ADR-0077); this stays as the name the rest of
+    this file reads by, and as the place the reasoning above is recorded.
     """
-    now, source = L.changed_paths(cwd, payload)
-    if now is None:
-        return None
-    base = L.read_session_baseline(cwd, payload, source=source)
-    if not base:
-        return list(now)
-    was = base.get("paths") or {}
-    return [p for p, fp in now.items() if was.get(p) != fp]
+    return L.changed_this_session(cwd, payload)
 
 
 def recorded_this_session(cwd, files, payload):

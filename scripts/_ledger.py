@@ -946,6 +946,28 @@ def read_session_baseline(cwd, payload=None, source=None):
     return {"paths": data if isinstance(data, dict) else {}, "head": None}
 
 
+def changed_this_session(cwd, payload=None):
+    """What this session changed -- not everything the tree is carrying.
+
+    A path is this session's work if it was not already dirty at session
+    start, or if its size or mtime has moved since. With no baseline every
+    path is reported: over-reporting is the safe direction when the hook
+    genuinely cannot tell. Returns None only when nothing at all can be told.
+
+    This lives here, rather than in the hook that first needed it, because two
+    hooks now ask the same question and ADR-0046 is what a second copy of a
+    rule looks like six weeks later.
+    """
+    now, source = changed_paths(cwd, payload)
+    if now is None:
+        return None
+    base = read_session_baseline(cwd, payload, source=source)
+    if not base:
+        return list(now)
+    was = base.get("paths") or {}
+    return [p for p, fp in now.items() if was.get(p) != fp]
+
+
 def today():
     return datetime.now().strftime("%Y-%m-%d")
 

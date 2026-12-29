@@ -16,23 +16,83 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _ledger as L  # noqa: E402
 
 INSTRUCTIONS = """\
-Preserve decision reasoning above all else in this summary.
+Preserve decision reasoning above all else in this summary -- by pointing at
+where it already lives, not by repeating it.
 
-Keep, in full and in the user's own words where possible:
+Reasoning already written into docs/project-memory/ is carried as its record
+id and path and nothing else: `ADR-0031`, `REJ-0009`,
+docs/project-memory/decisions/ADR-0031-....md. Do not quote it, summarise it,
+or restate its argument. The record is the copy; this summary is not a second
+one. An id costs a few tokens and the argument behind it costs hundreds, and
+whoever reads this summary can open the file.
+
+Keep in full, and ONLY for reasoning produced since the last compaction:
 - every choice made and the argument that produced it, not just the conclusion
 - every option considered and discarded, and the reason it lost
 - every point where the user objected, corrected course, or changed scope
 - constraints discovered, and assumptions still unverified
-- anything agreed but not yet written to docs/project-memory/
+
+Anything older than the last compaction is either on disk, and therefore a
+pointer, or it was lost before this hook could reach it. Do not carry forward
+the lists a previous summary built: re-earn every item from this stretch of
+the session alone. Lists that only grow are how this summary comes to cost
+more than the conversation it replaces.
+
+Mark reasoning that is not yet on disk as UNRECORDED where you keep it. That
+label is the next session's first task: write those records, then cite them by
+id. Reasoning only reaches this summary once; once it is in the ledger it
+survives every later compaction for the price of an id.
 
 Drop freely: tool output, file listings, command transcripts, intermediate
 search results, and restatements of code already on disk. Those can be
 recovered by reading the repository. Reasoning cannot.
 
-After compaction, before continuing work, write any unrecorded decision,
-rejection or change request into docs/project-memory/ using the
-decision-ledger skill. Treat that as the first task, not a later one.
+Target about 15,000 characters. Going over is not a reason to squeeze the
+reasoning out -- it means reasoning that belongs in docs/project-memory/ is
+still only in the conversation. The remedy is to record it and cite it, not to
+say less about it.
 """
+
+FLUSH_FIRST = """\
+Before continuing work after compaction, write every item marked UNRECORDED
+into docs/project-memory/ with the decision-ledger skill. First task, not a
+later one -- an unrecorded decision is one compaction away from gone.
+"""
+
+
+def unrecorded_hint(payload):
+    """Say what this session changed and what the ledger actually received.
+
+    The brief used to ask the model to recall which reasoning was unrecorded.
+    It is cheaper and more reliable to read it off disk: this is the same
+    question the Stop gate answers, and the answer bounds what the summary has
+    to carry. A session that recorded nothing is told so plainly, because that
+    is the case where the summary is the only copy.
+
+    Returns "" when it cannot tell. A hint is worth having and never worth
+    losing the instructions over, so every failure here is silent.
+    """
+    try:
+        cwd = L.project_dir(payload)
+        files = L.changed_this_session(cwd, payload)
+        if not files:
+            return ""
+        outside = [f for f in files if not L.is_ledger_path(f, payload)]
+        records = [f for f in files if L.is_recording_path(f, payload)]
+        if not outside:
+            return ""  # nothing happened here to have reasoning about
+        if not records:
+            return (f"\nThis session changed {len(outside)} file(s) outside the"
+                    " ledger and wrote no\nrecords. Nothing decided in this"
+                    " stretch is on disk yet, so this summary is\nits only"
+                    " copy: keep that reasoning, mark it UNRECORDED, and cite"
+                    " nothing.\n")
+        return (f"\nThis session changed {len(outside)} file(s) outside the"
+                f" ledger and wrote {len(records)} record\nfile(s). Cite those"
+                " by id rather than restating them, and keep only what\nthey do"
+                " not yet cover.\n")
+    except Exception:
+        return ""
 
 
 def body():
@@ -54,7 +114,10 @@ def body():
             or L.project_scope_enabled(L.project_dir(payload))):
         return
 
-    print(INSTRUCTIONS)  # becomes the compaction instructions
+    # The brief, then what this session has and has not recorded, then the
+    # instruction that acts on it. Order matters: the hint is the only part
+    # read off disk, and it is what tells the summary how much it must carry.
+    print(INSTRUCTIONS + unrecorded_hint(payload) + "\n" + FLUSH_FIRST)
 
     if not L.ledger_exists(payload):
         return

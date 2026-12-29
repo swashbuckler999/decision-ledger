@@ -8,11 +8,11 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.3.0-d97757?style=for-the-badge&labelColor=1c1917)](https://github.com/swashbuckler999/decision-ledger/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.4.0-d97757?style=for-the-badge&labelColor=1c1917)](https://github.com/swashbuckler999/decision-ledger/releases/latest)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-2.1+-d97757?style=for-the-badge&labelColor=1c1917)](https://claude.com/claude-code)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&labelColor=1c1917&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-none-16a34a?style=for-the-badge&labelColor=1c1917)](#requirements)
-[![Checks](https://img.shields.io/badge/checks-652_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
+[![Checks](https://img.shields.io/badge/checks-665_passing-16a34a?style=for-the-badge&labelColor=1c1917)](#tests)
 [![Corpus](https://img.shields.io/badge/designed_against-82_real_projects-6e5494?style=for-the-badge&labelColor=1c1917)](docs/corpus-survey.md)
 [![License](https://img.shields.io/badge/license-MIT-57534e?style=for-the-badge&labelColor=1c1917)](LICENSE)
 
@@ -660,7 +660,7 @@ touches your records. What changed in each version, and why:
 python tests\test_hooks.py
 ```
 
-**652 checks**, dependency-free. Each one drives a hook with the JSON payload
+**665 checks**, dependency-free. Each one drives a hook with the JSON payload
 Claude Code really sends, or a script against a throwaway repository on disk.
 Every bug this project has had keeps a named regression test — the
 untracked-directory bug it shipped with, the changelog write that silently
@@ -717,9 +717,9 @@ built and thrown away.
 
 ### Current status
 
-> **v0.3.0 — early, and specific about why.**
+> **v0.4.0 — early, and specific about why.**
 >
-> **Covered:** 652 unit checks and a 25-check session replay. Read-only passes
+> **Covered:** 665 unit checks and a 25-check session replay. Read-only passes
 > over 82 real projects. The write path run against copies of three real
 > projects, with the originals proved byte-identical. Four live sessions, in
 > which all five hooks were observed firing and all five skills invoked —
@@ -736,7 +736,23 @@ built and thrown away.
 > ledger that can lose content, which turned out to be disabled twice over.
 > The ones found most recently are below.
 >
-> **The most recent defect was in how this project ships itself.** For four
+> **The most recent defect was this plugin growing the context it exists to
+> protect.** An external report measured the compaction summaries on a long
+> session with a ledger: 169,400, then 162,134, then 73,374 characters,
+> against 56,955 characters of total tool output for the whole session. The
+> summaries were three times the size of everything they summarised, so a
+> session resumed three-quarters full and repeated compactions freed nothing.
+> The PreCompact brief had asked for reasoning to be kept "in full" with no
+> time bound and no exemption for reasoning already in the ledger, so every
+> summary restated the records and inherited the previous summary's lists.
+> The damage scaled with the habit the plugin exists to encourage: the more
+> diligently a project recorded, the larger its summaries grew. Fixed in
+> 0.4.0 — the brief now cites records by id and carries only what is not yet
+> on disk (ADR-0077). **The fix is not yet verified in the field**: that needs
+> a project run to two compactions with both summaries measured, and the test
+> is that the second is not larger than the first.
+>
+> **Before that, a defect in how this project ships itself.** For four
 > days the version label stayed at 0.2.0 while four behaviours landed, so
 > `claude plugin update` reported the author current while his own machine ran
 > November code — fourteen commits behind, with none of 0.3.0's changes
@@ -798,7 +814,7 @@ built and thrown away.
 
 <div align="center">
 
-**v0.3.0** — [what changed](docs/RELEASES.md) · [all releases](https://github.com/swashbuckler999/decision-ledger/releases)
+**v0.4.0** — [what changed](docs/RELEASES.md) · [all releases](https://github.com/swashbuckler999/decision-ledger/releases)
 
 Upgrade with `claude plugin marketplace update sayan-skills` then
 `claude plugin update decision-ledger@sayan-skills`. The version moves

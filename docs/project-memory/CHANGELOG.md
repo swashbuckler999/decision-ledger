@@ -167,3 +167,9 @@ carries the reasoning.
 - 2026-12-15 **ADR-0076** Move the version when behaviour moves, and release it - `docs/project-memory/decisions/ADR-0076-move-the-version-when-behaviour-moves-and-releas.md`
 - 2026-12-15 **CR-0003** The activity trail records writes it cannot name - `docs/project-memory/change-requests/CR-0003-the-activity-trail-records-writes-it-cannot-name.md`
 - 2026-12-15 **Released v0.3.0** - the token budget, the provenance line, secret redaction and the concurrency fix, and the version label now moves whenever behaviour does - `docs/RELEASES.md`
+- 2026-12-29 **ADR-0077** The compaction brief points at the ledger instead of restating it - `docs/project-memory/decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md`
+- 2026-12-29 Fixed: the PreCompact brief asked for reasoning already in the ledger to be kept in full, with no time bound, so summaries restated the records and inherited the previous summary's lists - measured at 169,400 / 162,134 / 73,374 characters in one session against 56,955 characters of total tool output (ADR-0077)
+- 2026-12-29 The brief now cites records by id, bounds every keep to reasoning since the last compaction, labels what is unrecorded, and states a ~15,000-character target whose overflow means record more rather than say less (ADR-0077)
+- 2026-12-29 Added: `pre_compact.unrecorded_hint`, which reads how much changed outside the ledger and how much was recorded from the session baseline rather than asking the model to recall it (ADR-0077)
+- 2026-12-29 Moved `changed_this_session` from `stop_gate` into `_ledger`, so the two hooks that ask that question read one implementation (ADR-0077, ADR-0046)
+- 2026-12-29 Released 0.4.0; the field measurement the fix is judged by has not been run yet

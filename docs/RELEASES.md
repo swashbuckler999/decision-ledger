@@ -45,6 +45,65 @@ Three ways, in increasing order of effort:
 
 ---
 
+## 0.4.0
+
+**It was growing the context it exists to protect.**
+
+An external report measured the compaction summaries on a long session in a
+project with a ledger: 169,400 characters, then 162,134, then 73,374 -- about
+42,000, 40,000 and 18,000 tokens. That session's entire tool output, every
+command and file read and search result, came to 56,955 characters. **The
+summaries were three times the size of everything they were summarising.**
+Handed back a 42,000-token summary, a session resumes three-quarters full, and
+compacting again frees almost nothing. The symptom reads as "compaction is
+broken" and has no visible connection to a plugin.
+
+The cause was the brief this plugin gives the summary. It asked for reasoning
+to be kept *in full*, with no time bound and no exemption for reasoning
+already written to `docs/project-memory/` -- so each summary restated the
+ledger, and, being written from a context that already held the previous
+summary, inherited and extended its lists. The damage scaled with the habit
+the plugin exists to encourage: the more diligently a project recorded its
+decisions, the larger its summaries grew.
+
+**Reasoning preservation is not weakened.** What changed is what happens to
+reasoning that is *already recorded*:
+
+- **The brief points instead of restating.** Anything in
+  `docs/project-memory/` is carried as its record id and path -- never
+  quoted, summarised or re-argued. An id costs a few tokens; the argument
+  behind it costs hundreds, and the reader can open the file.
+- **Every "keep" is bounded to reasoning produced since the last
+  compaction.** Older reasoning is either on disk, and so a pointer, or it was
+  lost before the hook could reach it. The brief says explicitly not to carry
+  a previous summary's lists forward but to re-earn each item -- that
+  compounding was the defect.
+- **Unrecorded reasoning is labelled, and written first.** What is not yet on
+  disk is marked `UNRECORDED` in the summary, and writing those records is the
+  resumed session's first task rather than a later one. Reasoning reaches a
+  summary once; after that it survives every compaction for the price of an id.
+- **The hook reads the unrecorded set off disk** instead of asking the model
+  to recall it, using the same session baseline the Stop gate uses: how many
+  files changed outside the ledger, how many records were written. A session
+  that recorded nothing is told that the summary is its only copy.
+- **A size target of about 15,000 characters**, with overflow stated as a
+  signal rather than a budget: going over does not mean the summary should be
+  squeezed, it means reasoning that belongs in the ledger is still only in the
+  conversation.
+
+See [ADR-0077](project-memory/decisions/ADR-0077-the-compaction-brief-points-at-the-ledger-inste.md),
+which also records what was rejected -- weakening reasoning preservation, and
+capping the summary by squeezing it rather than by recording more.
+
+**What is not yet proven.** Unit tests can only check that the brief says
+these things. Whether summaries actually stop growing is observable only by
+running a project to two compactions and measuring both from the transcript;
+the bar is that the second summary is not larger than the first. That
+measurement has not been made against this version. Nothing in your ledger
+changes and nothing is migrated.
+
+---
+
 ## 0.3.0
 
 **Four things it now does that it did not, and a version number that moves.**
