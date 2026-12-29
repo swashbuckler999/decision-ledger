@@ -227,3 +227,37 @@ as replacing earlier guidance. The owner's instruction overrides it. Eleven
 commits carrying the trailer reached this public repository before the owner saw
 it on 2026-12-12; removing them meant rewriting published history and
 force-pushing both release tags. See ADR-0052.
+
+## Installs before 0.2.0 cannot be reached, ever
+
+`scripts/update_check.py` — the four-hourly query to `releases/latest` — first
+shipped in **0.2.0**. Measured across the tags:
+
+| version | network check | can learn a newer release exists |
+|---|---|---|
+| 0.1.0, 0.1.1, 0.1.2 | none | **no** |
+| 0.2.0 onward | yes | yes |
+
+A 0.1.x copy has only `upgrade_note()`, which calls `check_version` and reads
+**sibling directories in the plugin cache** — versions the user has already
+fetched. It can report a version they downloaded and never one they are
+missing, so it can never announce a release.
+
+**The consequence is permanent.** Anyone who installed during the 0.1.x window
+(11–12 December 2026) and has not run `claude plugin marketplace update` by
+hand will never learn that 0.2.0, 0.3.0 or 0.4.0 exist. No code shipped now
+can change that: the fix would have to be inside the copy they are already
+running. There is no identity, no telemetry and no callback for them — by
+decision (ADR-0055, ADR-0060) — so there is no channel at all.
+
+**What this binds for every future release:** the reachable population is
+installs at 0.2.0 or above, and they are reached only through the GitHub
+release object, within about four hours of their next session. A tag does not
+reach them (ADR-0084), and `main` reaches only those who pull it by hand.
+
+A corollary that is easy to get wrong: the check is **silent on failure** by
+design, so a user offline, behind a proxy, or rate-limited by GitHub's
+unauthenticated 60-per-hour IP limit simply hears nothing. Observed while
+verifying this: repeated probing from one address returned
+`403 rate limit exceeded`, and the check failed with no output, exactly as
+specified.
